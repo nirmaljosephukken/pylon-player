@@ -53,6 +53,8 @@ RATIOS = {
 
 def ratio_label(value: str) -> str:
     """The name shown for an aspect ratio or crop value, e.g. 2.21:1 for VLC's 221:100."""
+    if value == "auto":                 # the auto crop (#100)
+        return "Auto"
     return next((label for label, v in RATIOS.values() if v == value), value)
 
 

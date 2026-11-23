@@ -4,7 +4,7 @@
 
 ### [⬇ Download page: nirmaljosephukken.github.io/pylon-player](https://nirmaljosephukken.github.io/pylon-player/)
 
-**Direct downloads:** [Windows](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-Setup-1.8.1.exe) · [Linux](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-1.8.1-x86_64.AppImage) · [macOS](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-1.8.1-macOS.zip) · [All releases](https://github.com/nirmaljosephukken/pylon-player/releases)
+**Direct downloads:** [Windows](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-Setup-1.8.2.exe) · [Linux](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-1.8.2-x86_64.AppImage) · [macOS](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-1.8.2-macOS.zip) · [All releases](https://github.com/nirmaljosephukken/pylon-player/releases)
 You also need [VLC](https://www.videolan.org/vlc/) installed. See [Install](#install).
 
 **New to Pylon?** The [user guide](https://nirmaljosephukken.github.io/pylon-player/guide.html) shows every screen, panel and setting with pictures and step-by-step how-tos. It's also available as a [PDF](https://nirmaljosephukken.github.io/pylon-player/guide/Pylon-User-Guide.pdf).
@@ -20,6 +20,8 @@ Pylon puts a new interface on top of libVLC, the engine inside VLC media player.
 ![Library, queue and settings sidebar](docs/panels.png)
 
 ## What's new
+
+**1.8.2:** **Crop > Auto** (Settings > Video) finds black bars that are part of the picture itself, such as a 4:3 show uploaded as 16:9, and crops them off. **Seek previews** show the moment you point at: each one is labelled with the time it really shows, and resting the pointer fetches that exact moment. The **Network buffer** now also stretches the buffer of HLS and DASH streams at 30 and 60 seconds. With **Keep the controls visible** on, opening the Library on Windows no longer draws the top bar twice.
 
 **1.8.1:** **Audio only** (Settings > Audio) plays the sound without the picture, for every file until you turn it off, and shows Now Playing instead of a black screen. The control bar shows the picture's **quality** (480p, 720p, 1080p, 4K) beside the time, and Preferences > Playback can cap the **quality of streams** to save data and set a bigger **network buffer** for patchy connections. **Battery saver** (Preferences > Performance) makes video decoding lighter for older laptops. **Right click** gets its own row in Preferences > Controls, every mouse button can **minimize** or **quit**, and full screen has a **minimize button**. Right-click a folder to **leave it out of the music scan**. Library folders that are gone are greyed out on the home screen, and **Remove from library** is in their right-click menu. Advanced users can type **extra VLC options** in Preferences. Installers downloaded by Update now are cleaned up afterwards.
 
@@ -102,7 +104,7 @@ Pylon plays everything through **VLC**, which you install yourself (Pylon never 
 | | Windows 10 / 11 (64-bit) | Linux (x86-64) | macOS 14+ |
 | --- | --- | --- | --- |
 | **1. VLC** | [VLC 64-bit installer](https://www.videolan.org/vlc/download-windows.html) | `sudo apt install vlc` (Ubuntu, Debian, Mint), `sudo dnf install vlc` (Fedora, from RPM Fusion), `sudo pacman -S vlc` (Arch) | [VLC for macOS](https://www.videolan.org/vlc/download-macosx.html), dragged into Applications |
-| **2. Pylon** | `Pylon-Setup-1.8.1.exe` | `Pylon-1.8.1-x86_64.AppImage` | `Pylon-1.8.1-macOS.zip` |
+| **2. Pylon** | `Pylon-Setup-1.8.2.exe` | `Pylon-1.8.2-x86_64.AppImage` | `Pylon-1.8.2-macOS.zip` |
 | **3. Run** | Run the setup. No admin rights needed. | `chmod +x Pylon-*.AppImage`, then double-click it | Unzip, move **Pylon** to Applications, see the first-launch note below |
 
 Nothing else is needed: each download carries its own Python and Qt.

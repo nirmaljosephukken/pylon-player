@@ -19,6 +19,7 @@ from .sidebar import SettingsSidebar
 from .store import DEFAULT_SHORTCUTS, QUEUE_MODES
 from .util import fmt_time, is_audio, parse_jump, is_disc, is_url, win_enable_close, win_set_topmost
 from .stage import PAGE_AUDIO, PAGE_HOME, PAGE_VIDEO, VideoSurface  # noqa: F401  (tests import these from here)
+from .autocrop import BorderFinder
 from .thumbs import ThumbnailMaker
 from .updates import UpdateChecker
 from .waveform import WaveformMaker
@@ -137,6 +138,15 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
         self.osd = Toast(self)
         self.seek_preview = SeekPreview(self)
         self.thumbs = ThumbnailMaker(self)
+        self.borders = BorderFinder(self)        # the auto crop's look at the picture (#100)
+        self.borders.found.connect(self._auto_crop_found)
+        self._announce_crop = False              # say what the auto crop found, once it's picked
+        self.thumbs.frame_ready.connect(self._hover_frame_ready)
+        self._hover_at = None
+        self._hover_rest = QTimer(self)          # a pointer resting on the seek bar gets its exact frame
+        self._hover_rest.setSingleShot(True)
+        self._hover_rest.setInterval(150)
+        self._hover_rest.timeout.connect(self._hover_rested)
         self.waves = WaveformMaker(self)
         self.waves.ready.connect(self._wave_ready, Qt.QueuedConnection)
         self.waves.silence.connect(self._silence_ready, Qt.QueuedConnection)
@@ -329,6 +339,7 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
             self.toggle_fullscreen()
         self._save_position()
         self.thumbs.cancel()
+        self.borders.cancel()
         self.waves.cancel()
         self.bottom.seek.set_wave([])
         self.ab_loop = [None, None]
@@ -1262,6 +1273,7 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
         self.media_keys.stop()
         # let the background readers' VLC instances go before VLC and Qt shut down
         self.thumbs.cancel(wait=True)
+        self.borders.cancel(wait=True)
         self.waves.cancel(wait=True)
         self.library.music.stop(wait=True)
         self._save_position()

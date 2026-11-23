@@ -103,8 +103,15 @@ class EngineOptions(unittest.TestCase):
     def test_network_buffer_and_quality_cap_for_links_only(self):
         self.store.set_setting("network_buffer", 30)
         self.store.set_setting("max_stream_height", 720)
-        self.assertEqual(self.opened(STREAM), [":network-caching=30000", ":adaptive-maxheight=720"])
+        # 1.8.2: HLS and DASH keep 15 s behind live already, so 30 s stretches that too (#99)
+        self.assertEqual(self.opened(STREAM), [":network-caching=30000", ":adaptive-livedelay=30000",
+                                               ":adaptive-maxheight=720"])
         self.assertEqual(self.opened(str(Path(self.temp.name) / "film.mkv")), [])
+        self.store.set_setting("network_buffer", 60)
+        self.assertEqual(self.opened(STREAM), [":network-caching=60000", ":adaptive-livedelay=60000",
+                                               ":adaptive-maxbuffer=60000", ":adaptive-maxheight=720"])
+        self.store.set_setting("network_buffer", 10)          # within what HLS and DASH keep anyway
+        self.assertEqual(self.opened(STREAM), [":network-caching=10000", ":adaptive-maxheight=720"])
         self.store.set_setting("network_buffer", 7)           # not a choice Preferences offers
         self.store.set_setting("max_stream_height", 0)
         self.assertEqual(self.opened(STREAM), [])

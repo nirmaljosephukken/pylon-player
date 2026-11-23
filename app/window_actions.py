@@ -7,7 +7,7 @@ from PySide6.QtCore import QStandardPaths, Qt
 from PySide6.QtWidgets import QAbstractItemView, QApplication, QLineEdit
 
 from . import APP_NAME
-from .engine import NAV_ACTIVATE, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_UP
+from .engine import AUTO_CROP, NAV_ACTIVATE, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_UP
 from .sidebar import KeySlider
 from .stage import PAGE_HOME
 from .util import SPEED_STEPS, fmt_delay, fmt_time, short_path
@@ -24,14 +24,15 @@ def snapshot_dir() -> str:
 
 
 class ActionsMixin:
-    def _cycle_chip(self, chips, live_key, setter, what):
-        """Step to the next choice in the settings panel's row for this (aspect ratio or crop, #56)."""
-        values = chips.values
+    def _cycle_chip(self, chips, live_key, setter, what, skip=()):
+        """Step to the next choice in the settings panel's row for this (aspect ratio or crop, #56).
+        Choices in skip are left out (the crop key steps past Auto, which looks through the file, #100)."""
+        values = [v for v in chips.values if v not in skip]
         cur = self.engine.live.get(live_key, "")
         i = (values.index(cur) + 1) % len(values) if cur in values else 1 % len(values)
         setter(values[i])
         chips.select(values[i])
-        return f"{what}: {chips.group.button(i).text()}"
+        return f"{what}: {chips.group.button(chips.values.index(values[i])).text()}"
 
     # keys that move around a disc menu instead of seeking and changing the volume
     MENU_KEYS = {"seek_back": NAV_LEFT, "seek_fwd": NAV_RIGHT, "vol_up": NAV_UP, "vol_down": NAV_DOWN,
@@ -224,7 +225,7 @@ class ActionsMixin:
             return None
         if action == "cycle_aspect":
             return self._cycle_chip(self.sidebar.aspect, "aspect", e.set_aspect, "Aspect ratio")
-        return self._cycle_chip(self.sidebar.crop, "crop", e.set_crop, "Crop")
+        return self._cycle_chip(self.sidebar.crop, "crop", self.choose_crop, "Crop", skip=(AUTO_CROP,))
 
     def _act_bookmark(self, _a):
         e = self.engine
