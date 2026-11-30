@@ -12,6 +12,9 @@ An automatic crop for black bars that are part of the picture, seek previews tha
 ### Fixed
 - **Top bar drawn twice (#99).** With **Keep the controls visible** on (Preferences > Interface), opening the Library on Windows drew a second copy of the top bar's library button, folder name and title, one panel-width to the right, over the first copy's title. Pylon now keeps the bars from becoming separate windows of their own, so they are drawn once.
 
+### Docs
+- **Web videos from the Open in VLC extension (#91).** The user guide (Troubleshooting) and the README (Good to know) now say what to do when a site's video won't open: send the embedded player's own link instead of the outer page. Thanks to darklight9630-arch for the tip.
+
 ### Downloads
 | | Download |
 |---|---|
