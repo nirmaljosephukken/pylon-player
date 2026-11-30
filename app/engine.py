@@ -289,6 +289,9 @@ MAX_ZOOM = 8.0         # interactive zoom limit (#39)
 AUDIO_WARMUP = 0.6     # seconds to wait before the first volume change on Linux (#28)
 # The picture settings a per-show preset can change, as they are with no preset: aspect, crop, zoom, colours
 PICTURE_DEFAULTS = {"aspect": "", "crop": "", "zoom": 0.0, "adjust": None}
+ADAPTIVE_LIVE_DELAY_MS = 15000   # VLC 3's own HLS/DASH buffers (adaptive-livedelay, adaptive-maxbuffer)
+ADAPTIVE_MAX_BUFFER_MS = 30000
+AUTO_CROP = "auto"      # the crop choice that cuts off black bars found in the picture itself (#100)
 START_VOLUME_CAP = 100  # Windows: highest volume an audio output may start at, or it can stay silent (#82)
 BOOST_DELAY_MS = 500   # Windows: wait this long after playback starts before going above 100% (#82)
 
@@ -341,6 +344,7 @@ class Engine(QObject):
         if isinstance(saved_style, dict):
             self.sub_style.update(saved_style)      # before the first build, so VLC starts once (H8)
         self.rotate, self.flip_h, self.flip_v = 0, False, False     # rotate and flip (#83)
+        self.auto_borders = None       # (l, t, r, b) black bars the auto crop found in this file (#100)
         self.sharpen = 0.0             # 0 = off, else VLC sharpen strength (sigma, up to 1.5)
         self.live = {"rate": 1.0, "sub_delay": 0, "audio_delay": 0, "eq": -1, "eq_custom": None,
                      "deinterlace": "", **PICTURE_DEFAULTS}
@@ -564,6 +568,7 @@ class Engine(QObject):
         self._held_ms = None
         self._settle = self._settling = None
         self.izoom = None              # each new file starts unzoomed
+        self.auto_borders = None       # the auto crop looks at each file afresh (#100)
         self._live_done = False
         if paused:
             # Come back to exactly the frame that was showing, without playing on (#36).
@@ -589,7 +594,15 @@ class Engine(QObject):
         if is_url(target):
             secs = self.store.setting("network_buffer")
             if secs in NETWORK_BUFFERS and secs != 1:          # 1 s is VLC's own default
-                opts.append(f":network-caching={int(secs) * 1000}")
+                ms = int(secs) * 1000
+                opts.append(f":network-caching={ms}")
+                # HLS and DASH streams are read by VLC's adaptive module, which ignores network-caching and
+                # keeps its own buffer: 15 s behind a live stream, up to 30 s ahead. A longer Network buffer
+                # stretches those too (#99 asked whether the setting does anything for such streams).
+                if ms > ADAPTIVE_LIVE_DELAY_MS:
+                    opts.append(f":adaptive-livedelay={ms}")
+                if ms > ADAPTIVE_MAX_BUFFER_MS:
+                    opts.append(f":adaptive-maxbuffer={ms}")
             height = self.store.setting("max_stream_height")
             if height in STREAM_HEIGHTS and height:
                 opts.append(f":adaptive-maxheight={int(height)}")
@@ -1248,6 +1261,8 @@ class Engine(QObject):
         if self.izoom:
             return self._zoom_borders(vw, vh)
         c = self.live["crop"]
+        if c == AUTO_CROP:
+            return tuple(self.auto_borders or (0, 0, 0, 0))
         if not c:
             return 0, 0, 0, 0
         try:
@@ -1329,8 +1344,23 @@ class Engine(QObject):
             self.player.video_set_scale(0)
             self.player.video_set_crop_geometry("+".join(map(str, self._zoom_borders(*self.video_size()))))
         else:
-            self.player.video_set_crop_geometry(self.live["crop"] or None)
+            self.player.video_set_crop_geometry(self._crop_geometry())
             self.player.video_set_scale(self.live["zoom"])
+
+    def _crop_geometry(self):
+        """The crop for VLC: a ratio such as "4:3", the auto crop's bars as "left+top+right+bottom", or None."""
+        c = self.live["crop"]
+        if c == AUTO_CROP:
+            b = self.auto_borders
+            return "+".join(map(str, b)) if b and any(b) else None
+        return c or None
+
+    def set_auto_borders(self, borders):
+        """What the auto crop found in the file playing: (l, t, r, b) in video pixels (#100)."""
+        self.auto_borders = tuple(borders) if borders else None
+        if self.ok and self.live["crop"] == AUTO_CROP:
+            self._apply_crop()
+            self.picture_changed.emit()
 
     def refresh_upscaler(self):
         """VLC 3 only resizes its Super Resolution picture when the crop, aspect or zoom

@@ -35,6 +35,7 @@ from PySide6.QtGui import QGuiApplication  # noqa: E402
 from PySide6.QtWidgets import QApplication, QWidget  # noqa: E402
 
 QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+QApplication.setAttribute(Qt.AA_DontCreateNativeWidgetSiblings, True)     # as main.py does (#99)
 app = QApplication(sys.argv[:1])
 app.setStyle("Fusion")
 

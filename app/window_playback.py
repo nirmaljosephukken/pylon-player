@@ -10,10 +10,10 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from . import APP_NAME
 from .dialogs import StreamDialog, SubtitleDialog
-from .engine import MAX_SHARPEN, PICTURE_DEFAULTS
+from .engine import AUTO_CROP, MAX_SHARPEN, PICTURE_DEFAULTS
 from .library_widgets import media_filter
 from .stage import PAGE_AUDIO, PAGE_HOME, PAGE_VIDEO
-from .store import resume_point
+from .store import ratio_label, resume_point
 from .updates import fetch_text
 from .util import (PLAYLIST_EXTS, parse_command_line, SUB_EXTS, display_name, find_subtitle_candidates, fmt_time, is_audio, is_disc,
                    is_dvd_folder, is_media, is_url, list_media, match_subtitle, natural_key, norm, parse_m3u,
@@ -390,6 +390,8 @@ class PlaybackMixin:
         self.bottom.resume.hide()
         if self.thumbs.path != path:
             self.thumbs.cancel()
+        if self.borders.path != path:
+            self.borders.cancel()
         if e.current != path:
             self.ab_loop = [None, None]          # a repeat belongs to one file
             self._show_ab()
@@ -562,6 +564,7 @@ class PlaybackMixin:
             else:
                 e.apply_live()
             self._apply_track_prefs()
+            self.start_auto_crop()
         elif needs_new_player:
             e.recreate()
 
@@ -650,13 +653,72 @@ class PlaybackMixin:
         seek = self.bottom.seek
         g = seek.mapToGlobal(QPoint(int(x), 0))
         img = None
+        self._hover_at = (ms, x)
         if self.store.setting("seek_previews") and self.thumbs.path == self.engine.current:
             img, captured_ms = self.thumbs.preview_at(ms)
             if captured_ms is not None:
                 ms = captured_ms
+            self._hover_rest.start()        # the pointer resting here asks for this exact frame
         left = self.mapToGlobal(QPoint(0, 0)).x()
         line_top = g.y() + seek.height() - 10     # the visible bar sits at the bottom of the widget
         self.seek_preview.show_at(g.x(), line_top - 5, ms, img, left + 8, left + self.width() - 8)
+
+    # ---------------------------------------------------------------- auto crop (#100)
+    def choose_crop(self, value: str) -> str:
+        """A crop picked in the settings panel or with the Next crop key; returns what the toast says."""
+        e = self.engine
+        e.set_crop(value)
+        if value != AUTO_CROP:
+            self.borders.cancel()
+            return f"Crop: {ratio_label(value) or 'None'}"
+        if e.auto_borders is not None:          # already looked at this file
+            self._announce_crop = False
+            return "Crop: Auto cut off the black bars" if any(e.auto_borders) else "Crop: Auto found no black bars"
+        self._announce_crop = True
+        return self.start_auto_crop() or "Crop: Auto, looking for black bars"
+
+    def start_auto_crop(self, tries=0) -> str:
+        """With the Auto crop on, look for black bars in the file playing. Returns why it can't, or ""."""
+        e = self.engine
+        if e.live["crop"] != AUTO_CROP or not e.current:
+            return ""
+        if is_url(e.current) or is_disc(e.current):
+            return "Crop: Auto works on files on this computer"
+        if e.auto_borders is not None or (self.borders.path == e.current and self.borders.busy()):
+            return ""
+        if (e.length() <= 0 or not all(e.video_size())) and tries < 5:      # not known yet
+            QTimer.singleShot(1000, lambda: self.start_auto_crop(tries + 1))
+            return ""
+        if not self.borders.start(e.current, e.length(), e.video_size()):
+            return "Crop: Auto couldn't read this file"
+        return ""
+
+    def _auto_crop_found(self, path, borders):
+        e = self.engine
+        if path != e.current or e.live["crop"] != AUTO_CROP:
+            return
+        e.set_auto_borders(borders or (0, 0, 0, 0))
+        if not self._announce_crop:
+            return
+        self._announce_crop = False
+        if borders is None:
+            self.toast("Crop: Auto couldn't tell, the pictures were too dark")
+        elif not any(borders):
+            self.toast("Crop: Auto found no black bars")
+        else:
+            self.toast("Crop: Auto cut off the black bars")
+
+    def _hover_rested(self):
+        """The pointer stayed on the seek bar: grab the frame there unless a preview is close already."""
+        if self.seek_preview.isVisible() and self._hover_at is not None:
+            self.thumbs.request(self._hover_at[0])
+
+    def _hover_frame_ready(self):
+        """An exact frame arrived: show it if the pointer is still over the seek bar."""
+        if self.seek_preview.isVisible() and self._hover_at is not None:
+            ms, x = self._hover_at
+            self._seek_hover(ms, x)
+            self._hover_rest.stop()
 
     def _after_start(self):
         e = self.engine
@@ -669,6 +731,7 @@ class PlaybackMixin:
                 self.stage.setCurrentIndex(PAGE_VIDEO)
             if has_video and not e.visualizing():     # no seek pictures for a visualization (#85)
                 self.start_previews()
+                self.start_auto_crop()
             self.start_waveform()
             meta_title = e.meta().get("now_playing") or ""
             if meta_title and is_url(e.current):

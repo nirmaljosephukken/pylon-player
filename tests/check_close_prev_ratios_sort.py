@@ -165,8 +165,8 @@ class Ratios(Base):
         w.engine.live["crop"] = "221:100"
         self.store.set_setting("crop_choices", ["2.21:1", "2.39:1"])
         w.sidebar.refresh_ratio_rows()
-        self.assertEqual(w.sidebar.crop.values, ["", "221:100", "239:100"])
-        self.assertTrue(w.sidebar.crop.group.button(1).isChecked())
+        self.assertEqual(w.sidebar.crop.values, ["", "auto", "221:100", "239:100"])    # Auto since 1.8.2 (#100)
+        self.assertTrue(w.sidebar.crop.group.button(2).isChecked())
         w.do("cycle_crop")
         self.assertEqual(w.engine.live["crop"], "239:100")
         self.assertEqual(self.toasts[-1], "Crop: 2.39:1")

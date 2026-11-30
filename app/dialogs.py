@@ -1079,8 +1079,9 @@ class PreferencesDialog(QDialog):
         f.addWidget(lyr)
         f.addWidget(info_label("Network buffer for streams",
                                "How much of a stream Pylon keeps ready ahead of what you see. More helps on a slow "
-                               "or patchy connection, but a live stream starts that much later. Applies from the "
-                               "next stream you open."))
+                               "or patchy connection, but a live stream starts that much later. HLS and DASH "
+                               "streams (.m3u8, .mpd) already keep 15 to 30 seconds ready, so for them only 30 and "
+                               "60 seconds change anything. Applies from the next stream you open."))
         buf = QComboBox()
         buf.setObjectName("network_buffer")
         for v in NETWORK_BUFFERS:

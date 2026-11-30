@@ -76,6 +76,10 @@ def main():
         # VLC draws video into an X11 window; under Wayland, run through XWayland
         os.environ["QT_QPA_PLATFORM"] = "xcb"
     QApplication.setHighDpiScaleFactorRoundingPolicy(Qt.HighDpiScaleFactorRoundingPolicy.PassThrough)
+    # Only the widgets that need it get a native window of their own (VLC's video, panels floating over it).
+    # By default Qt also makes the native video's neighbours native, and on Windows the pinned top bar, as
+    # such a window, was drawn a second time a panel's width further right when the Library opened (#99).
+    QApplication.setAttribute(Qt.AA_DontCreateNativeWidgetSiblings, True)
     app = PylonApp(sys.argv)
     startup.mark("Qt application created")
     app.setApplicationName(APP_NAME)

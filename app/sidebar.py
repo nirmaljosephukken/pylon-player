@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFontComboBox, QGridLayout,
 
 from . import theme
 from .colour_dialog import choose_colour
-from .engine import (CUSTOM_EQ, DEFAULT_SUB_STYLE, EQ_RANGE, NAV_ACTIVATE, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_UP,
+from .engine import (AUTO_CROP, CUSTOM_EQ, DEFAULT_SUB_STYLE, EQ_RANGE, NAV_ACTIVATE, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_UP,
                      VISUALIZERS)
 from .icons import icon
 from .util import (SPEED_PRESETS, subtitle_query, find_subtitle_candidates, fmt_delay, fmt_time, is_url,
@@ -626,7 +626,7 @@ class SettingsSidebar(QWidget):
 
         lay.addWidget(section("Crop and zoom"))
         self.crop = ChipGroup([], cols=3)
-        self.crop.picked.connect(lambda v: (self.engine.set_crop(v), self.win.toast(f"Crop: {ratio_label(v) or 'None'}")))
+        self.crop.picked.connect(lambda v: self.win.toast(self.win.choose_crop(v)))
         lay.addWidget(self.crop)
         self.refresh_ratio_rows()
         self.aspect.select("")
@@ -1174,7 +1174,8 @@ class SettingsSidebar(QWidget):
     def refresh_ratio_rows(self):
         """Show the aspect ratios and crops chosen in Preferences > Playback (#62)."""
         self.aspect.set_options([("Auto", "")] + self.store.ratio_choices("aspect"))
-        self.crop.set_options([("No crop", "")] + self.store.ratio_choices("crop"))
+        # Auto cuts off black bars that are part of the picture itself (#100)
+        self.crop.set_options([("No crop", ""), ("Auto", AUTO_CROP)] + self.store.ratio_choices("crop"))
 
     def sync_from_engine(self):
         """Reflect engine.live in the controls (after a preset is applied)."""

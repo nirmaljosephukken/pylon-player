@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pylon User Guide: the media player built from Juxtopposed's VLC redesign</title>
-<meta name="description" content="How to use Pylon 1.8.1: every screen, panel and setting, with pictures, keyboard shortcuts and step-by-step how-tos.">
+<meta name="description" content="How to use Pylon 1.8.2: every screen, panel and setting, with pictures, keyboard shortcuts and step-by-step how-tos.">
 <meta property="og:title" content="Pylon User Guide">
 <meta property="og:description" content="Every screen, panel and setting in Pylon, the media player built from Juxtopposed's VLC redesign, with pictures and step-by-step how-tos.">
 <meta property="og:image" content="https://nirmaljosephukken.github.io/pylon-player/site/og.jpg">
@@ -330,13 +330,13 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 
 <div class="cover" aria-hidden="true">
   <div class="mark"><img src="site/icon.png" alt="">Pylon</div>
-  <div><h1>User guide</h1><p class="sub">Every screen, panel and setting in Pylon 1.8.1, with pictures and step-by-step how-tos.</p></div>
+  <div><h1>User guide</h1><p class="sub">Every screen, panel and setting in Pylon 1.8.2, with pictures and step-by-step how-tos.</p></div>
   <div class="shot-wrap"><img src="guide/player.webp" alt=""></div>
-  <div class="meta"><span>Version 1.8.1</span><span>nirmaljosephukken.github.io/pylon-player</span></div>
+  <div class="meta"><span>Version 1.8.2</span><span>nirmaljosephukken.github.io/pylon-player</span></div>
 </div>
 <header><div class="wrap">
   <h1>User guide</h1>
-  <p class="lede">Everything in Pylon 1.8.1 and where to find it: every screen, panel and setting, with step-by-step how-tos.</p>
+  <p class="lede">Everything in Pylon 1.8.2 and where to find it: every screen, panel and setting, with step-by-step how-tos.</p>
   <div class="tools">
     <a class="btn" href="guide/Pylon-User-Guide.pdf" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Download PDF</a>
     <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -357,15 +357,15 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 <div class="cols3">
 <div class="card"><h4>Windows 10 and 11</h4><ol>
 <li>Install the 64-bit VLC from <a href="https://www.videolan.org/vlc/download-windows.html">videolan.org</a>.</li>
-<li>Download <code>Pylon-Setup-1.8.1.exe</code> from the <a href="index.html#download">download page</a> and run it. No admin rights are needed.</li>
+<li>Download <code>Pylon-Setup-1.8.2.exe</code> from the <a href="index.html#download">download page</a> and run it. No admin rights are needed.</li>
 <li>If Windows says "Windows protected your PC", click <b>More info</b>, then <b>Run anyway</b>. Pylon isn't code-signed yet.</li></ol></div>
 <div class="card"><h4>Linux</h4><ol>
 <li>Install VLC from your distribution's packages, for example <code>sudo apt install vlc</code>. The Flatpak and Snap versions of VLC can't be used by other apps.</li>
-<li>Download <code>Pylon-1.8.1-x86_64.AppImage</code>, run <code>chmod +x Pylon-*.AppImage</code>, then double-click it.</li>
+<li>Download <code>Pylon-1.8.2-x86_64.AppImage</code>, run <code>chmod +x Pylon-*.AppImage</code>, then double-click it.</li>
 <li>The first start adds Pylon to your applications menu and "Open with".</li></ol></div>
 <div class="card"><h4>macOS 14 and later</h4><ol>
 <li>Install VLC from <a href="https://www.videolan.org/vlc/download-macosx.html">videolan.org</a> and drag it into Applications.</li>
-<li>Download <code>Pylon-1.8.1-macOS.zip</code>, unzip it and move Pylon to Applications.</li>
+<li>Download <code>Pylon-1.8.2-macOS.zip</code>, unzip it and move Pylon to Applications.</li>
 <li>The first launch is blocked because Pylon isn't signed by Apple. Open <b>System Settings > Privacy &amp; Security</b> and click <b>Open Anyway</b>.</li></ol></div>
 </div>
 <h3 id="open">Opening something to watch</h3>
@@ -402,7 +402,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 <li><b>Click</b> the video to play or pause, <b>hold</b> the left button on it for 2× speed until you let go (or hold <kbd>Shift</kbd>+<kbd>Space</kbd>), <b>double-click</b> for fullscreen, <b>scroll</b> to change the volume and <b>right-click</b> for the menu. You can change what each click does in <b>Preferences > Controls</b>, including right-click, the middle button and the back and forward buttons. Any of them can also minimize or quit Pylon.</li>
 <li>In fullscreen, the top bar has a <b>minimize</b> button next to the fullscreen button. When you come back to Pylon, it is still in fullscreen.</li>
 <li><b>Media keys</b> on your keyboard or headset (play/pause, next, previous, stop) control Pylon. On Windows, the media overlay that appears with the volume keys shows what's playing and has its own buttons; Linux desktops show Pylon in their media widgets. On macOS the media keys work while Pylon is in front.</li>
-<li><b>Hover the seek bar</b> to see a preview picture of that moment. Previews are made in the background the first time you play a video, and kept for next time. They work for files on your computer, not online streams.</li>
+<li><b>Hover the seek bar</b> to see a preview picture of that moment. Previews are made in the background the first time you play a video, and kept for next time. Rest the pointer on a spot and Pylon fetches that exact moment. They work for files on your computer, not online streams.</li>
 </ul>
 <h3 id="zoom">Zoom into the picture</h3>
 <p>Hold <kbd>Ctrl</kbd> and scroll over the video to zoom in on the spot under the mouse, or use <kbd>Ctrl</kbd>+<kbd>=</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd>. While zoomed, drag the picture to look around. <kbd>Ctrl</kbd>+<kbd>0</kbd> resets the zoom.</p>
@@ -538,12 +538,11 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 <div class="side"><figure class="plain tall"><img src="guide/set_video.webp" width="340" height="1275" alt="Video tab" loading="lazy"><figcaption>Video tab</figcaption></figure><div>
 <h3 id="set-video">Video tab</h3>
 <ul>
-<li><b>Aspect ratio</b>, <b>Crop and zoom</b>: fix a stretched picture or remove black bars. <kbd>A</kbd> and <kbd>C</kbd> step through them.</li>
+<li><b>Aspect ratio</b>, <b>Crop and zoom</b>: fix a stretched picture or remove black bars; crop <b>Auto</b> finds bars inside the picture. <kbd>A</kbd> and <kbd>C</kbd> step through them.</li>
 <li><b>Picture</b>: one-click looks (Original, Vivid, Bright, Cinema, Soft, Mono) and sliders for brightness, contrast, saturation, gamma and hue. Each slider's circular arrow resets it.</li>
 <li><b>Sharpen</b>: makes soft or low-resolution video look crisper.</li>
-<li><b>Rotate and flip</b>: pick a rotation, then <b>Flip H</b> or <b>Flip V</b> to mirror the turned picture. And <b>Deinterlace</b> for old TV recordings with comb-like lines.</li>
+<li><b>Rotate and flip</b>: pick a rotation, then <b>Flip H</b> or <b>Flip V</b> to mirror the turned picture. And <b>Deinterlace</b> for old TV recordings with comb-like lines. Changing sharpen or rotation restarts the video at the same spot.</li>
 </ul>
-<p>Changing sharpen or rotation restarts the video at the same spot.</p>
 </div></div>
 
 <div class="side"><figure class="plain tall"><img src="guide/set_playback.webp" width="340" height="785" alt="Playback tab" loading="lazy"><figcaption>Playback tab</figcaption></figure><div>
@@ -588,7 +587,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 <li><b>Volume when Pylon starts</b>: the volume it had when it closed, or a fixed volume so a loud film never starts at full blast.</li>
 <li><b>Queue mode when Pylon starts</b>, and whether the next file in the folder plays when one ends.</li>
 <li><b>Media keys and the system's media controls</b>, and <b>synced lyrics</b> next to songs, can be turned off here.</li>
-<li><b>Network buffer for streams</b>: how much of a stream Pylon keeps ready, from 1 second (VLC's default) to 60 seconds. More helps on a slow or patchy connection; a live stream starts that much later.</li>
+<li><b>Network buffer for streams</b>: how much of a stream Pylon keeps ready, from 1 second (VLC's default) to 60 seconds. More helps on a slow or patchy connection; a live stream starts that much later. HLS and DASH streams (<code>.m3u8</code>, <code>.mpd</code>) keep 15 to 30 seconds ready anyway, so for them only 30 and 60 seconds change anything.</li>
 <li><b>Highest stream quality</b>: Best available, 1080p, 720p or 480p, for streams that come in several qualities (HLS and DASH links). A lower limit saves data. The quality playing shows beside the time.</li>
 </ul>
 </div></div>
@@ -676,6 +675,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 <details class="howto"><summary>No sound, or Pylon closes at start on Linux</summary><p>Pylon uses VLC's PulseAudio output, which PipeWire also serves. To try another output, start Pylon with <code>PYLON_VLC_ARGS=--aout=pipewire</code> (or <code>alsa</code>).</p></details>
 <details class="howto"><summary>Subtitles aren't found automatically</summary><p>Put them next to the video, or in a <code>Subs</code> or <code>Subtitles</code> folder, with the same name or episode number. Or use <b>Add subtitles…</b> and fix the pairing by hand. <b>Preferences > Subtitles</b> sets how closely names must match.</p></details>
 <details class="howto"><summary>The subtitle look or rotation restarted the video</summary><p>That's expected: VLC reads those settings when its engine starts, so Pylon restarts the video at the same spot.</p></details>
+<details class="howto"><summary>A web video won't open from the Open in VLC extension</summary><p>Many sites play their videos in an embedded player that comes from another site. If the extension sends Pylon the outer page, the video often won't play, in VLC as well. Find the embedded player's own link with a browser extension such as <a href="https://github.com/CarlosAMolina/checkIframe">checkIframe</a> or Iframe QuickLink, open that link in its own tab, and send it to Pylon from there. Thanks to darklight9630-arch for the tip.</p></details>
 <details class="howto"><summary>Reporting a problem</summary><p>Open an issue on <a href="https://github.com/nirmaljosephukken/pylon-player/issues">GitHub</a> with what you did and what happened. Attach Pylon's <code>error.log</code> and <code>vlc.log</code> from its <code>logs</code> folder (check them first: they contain file names). On Windows, <code>diag.bat</code> in the Pylon folder writes a diagnostic file too.</p></details>
 </section>
 
@@ -684,7 +684,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 </div>
 
 <footer><div class="wrap">
-  <span>Pylon 1.8.1 user guide. Pylon is free and open source under the MIT licence.</span>
+  <span>Pylon 1.8.2 user guide. Pylon is free and open source under the MIT licence.</span>
   <span>Not affiliated with VideoLAN. <a href="https://github.com/nirmaljosephukken/pylon-player">GitHub</a></span>
 </div></footer>
 
