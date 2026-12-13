@@ -422,7 +422,7 @@ class AccuratePreviews(unittest.TestCase):
             (self.cache / n).write_bytes(b"x")
         for i, size in enumerate((500, 400, 300)):
             (self.cache / f"f{i}.pv").write_bytes(b"x" * size)
-            (self.cache / f"f{i}.pv.json").write_text("{}")
+            (self.cache / f"f{i}.pv.json").write_text("{}", encoding="utf-8")
             os.utime(self.cache / f"f{i}.pv", (1000 + i, 1000 + i))
         prune_previews(str(self.cache), keep_files=10, keep_bytes=750)
         self.assertEqual(sorted(os.listdir(self.cache)), ["f1.pv", "f1.pv.json", "f2.pv", "f2.pv.json"])
@@ -728,7 +728,7 @@ class WindowReadAloud(unittest.TestCase):
         self.film = d / "Episode 01.mkv"
         self.film.write_bytes(b"x")
         self.srt = d / "Episode 01.srt"
-        self.srt.write_text("1\n00:00:01,000 --> 00:00:02,000\nHello.\n\n2\n00:00:03,000 --> 00:00:04,000\nBye.\n")
+        self.srt.write_text("1\n00:00:01,000 --> 00:00:02,000\nHello.\n\n2\n00:00:03,000 --> 00:00:04,000\nBye.\n", encoding="utf-8")
         self.win = make_window(self.temp.name)
         self.toasts = []
         self.win.toast = lambda text, *a, **k: self.toasts.append(text)
@@ -761,7 +761,7 @@ class WindowReadAloud(unittest.TestCase):
         self.assertEqual(self.voice.said(), ["Hello."])
         # a downloaded subtitle file is read from then on
         other = Path(self.temp.name) / "Episode 01.en.srt"
-        other.write_text("1\n00:00:05,000 --> 00:00:06,000\nHola.\n")
+        other.write_text("1\n00:00:05,000 --> 00:00:06,000\nHola.\n", encoding="utf-8")
         e.extra_subs.append(str(other))
         ra.refresh()
         self.assertEqual(ra.source, str(other))

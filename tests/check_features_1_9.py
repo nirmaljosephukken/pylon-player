@@ -122,10 +122,10 @@ class Lines(unittest.TestCase):
     def test_cache_reads_again_when_the_file_changes(self):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "x.srt"
-            f.write_text(SRT)
+            f.write_text(SRT, encoding="utf-8")
             cache = CueCache()
             self.assertEqual([t for *_x, t in cache.get(str(f))], ["First line", "Second line", "Third line"])
-            f.write_text("1\n00:00:01,000 --> 00:00:02,000\nNew\n")
+            f.write_text("1\n00:00:01,000 --> 00:00:02,000\nNew\n", encoding="utf-8")
             os.utime(f, (time.time() + 5, time.time() + 5))
             self.assertEqual([t for *_x, t in cache.get(str(f))], ["New"])
             self.assertEqual(cache.get(str(Path(d) / "missing.srt")), [])
@@ -188,7 +188,7 @@ class Clips(unittest.TestCase):
             self.assertEqual(failed, [])
             self.assertTrue(done and os.path.getsize(done[0]) > 1000, done)
             out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0",
-                                  done[0]], capture_output=True, text=True).stdout
+                                  done[0]], capture_output=True, text=True, encoding="utf-8").stdout
             self.assertAlmostEqual(float(out), 3.0, delta=1.2)     # starts at the keyframe at or before A
 
 
@@ -361,9 +361,9 @@ class WindowFeatures(unittest.TestCase):
         self.film = self.dir / "Episode 01.mkv"
         self.film.write_bytes(b"x")
         self.srt = self.dir / "Episode 01.srt"
-        self.srt.write_text(SRT)
+        self.srt.write_text(SRT, encoding="utf-8")
         self.ja = self.dir / "Episode 01.ja.srt"
-        self.ja.write_text(SRT.replace("line", "ライン"))
+        self.ja.write_text(SRT.replace("line", "ライン"), encoding="utf-8")
         self.win = make_window(self.temp.name)
         self.toasts = []
         self.win.toast = lambda text, *a, **k: self.toasts.append(text)
@@ -488,7 +488,7 @@ class WindowFeatures(unittest.TestCase):
         subs = self.dir / "Subs"
         subs.mkdir()
         for name in ("Show S01E02.en.srt", "Show S01E01.en.srt", "English.srt"):
-            (subs / name).write_text(SRT)
+            (subs / name).write_text(SRT, encoding="utf-8")
         ep = self.dir / "Show S01E01.mkv"
         ep.write_bytes(b"x")
         e.current = str(ep)
@@ -701,22 +701,25 @@ class FourthPass(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = Path(d) / "x.srt"
             f.write_text("1\n00:00:01,000 --> 00:00:03,000\n{\\an8}<i>Up here</i>\n\n"
-                         "2\n00:00:04,000 --> 00:00:05,000\nA {brace} stays\n")
+                         "2\n00:00:04,000 --> 00:00:05,000\nA {brace} stays\n", encoding="utf-8")
             self.assertEqual([t for *_x, t in parse_subtitles(str(f))], ["Up here", "A {brace} stays"])
 
     @unittest.skipIf(REAL_VLC is None, "needs VLC")
     def test_chapters_are_read_without_leaking(self):
         """The Skip intro button asks for the chapters four times a second; python-vlc's own call never frees
         them, so the engine reads them itself and frees the list."""
-        import resource
         import shutil
         import subprocess
+        try:
+            import resource                 # memory use, as the system counts it (not on Windows)
+        except ImportError:
+            self.skipTest("measures memory with Linux's and macOS's resource module")
         if not shutil.which("ffmpeg"):
             self.skipTest("needs ffmpeg to make a video")
         with tempfile.TemporaryDirectory() as d:
             meta = Path(d) / "meta.txt"
             meta.write_text(";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=4000\ntitle=Opening\n"
-                            "[CHAPTER]\nTIMEBASE=1/1000\nSTART=4000\nEND=8000\ntitle=Part A\n")
+                            "[CHAPTER]\nTIMEBASE=1/1000\nSTART=4000\nEND=8000\ntitle=Part A\n", encoding="utf-8")
             src = Path(d) / "ch.mkv"
             subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-t", "8", "-i",
                             "testsrc=size=160x120:rate=10", "-i", str(meta), "-map", "0", "-map_metadata", "1",
