@@ -24,20 +24,27 @@ def file_key(path: str) -> str:
     return hashlib.sha1(sig.encode("utf-8", "replace")).hexdigest()[:20]
 
 
-def prune_cache(folder: str, suffix: str, keep: int, companions: tuple[str, ...] = ()):
-    """Keep the `keep` most recently used `suffix` files in `folder`; the oldest go, with their
-    companion files (the same name with another suffix)."""
+def prune_cache(folder: str, suffix: str, keep: int, companions: tuple[str, ...] = (), max_bytes: int = 0):
+    """Keep the `keep` most recently used `suffix` files in `folder`, and with max_bytes only as many of the
+    newest as fit in that many bytes; the rest go, with their companion files (the same name with another
+    suffix)."""
     try:
         files = sorted((os.path.join(folder, f) for f in os.listdir(folder) if f.endswith(suffix)),
-                       key=os.path.getmtime)
-        for f in files[:-keep] if keep else files:
+                       key=os.path.getmtime, reverse=True)       # newest first
+    except OSError:
+        return
+    total = 0
+    for i, f in enumerate(files):
+        try:
+            total += os.path.getsize(f) if max_bytes else 0
+        except OSError:
+            continue
+        if i >= keep or (max_bytes and total > max_bytes):
             for ext in (suffix, *companions):
                 try:
                     os.remove(f[:-len(suffix)] + ext)
                 except OSError:
                     pass
-    except OSError:
-        pass
 
 
 class BackgroundJob:

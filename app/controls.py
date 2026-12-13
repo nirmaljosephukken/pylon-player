@@ -211,6 +211,7 @@ class BottomBar(OverlayWindow):
         row.addWidget(self.quality)
         row.addStretch(1)
         row.addWidget(self.resume)
+        row.addSpacing(6)
         row.addWidget(self.skip)
         row.addStretch(1)
         row.addWidget(self.speed)

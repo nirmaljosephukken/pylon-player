@@ -72,10 +72,9 @@ class MenusMixin:
         cur = self.engine.current_device()
         self._track_actions(m, [(d, desc or d or "Default") for d, desc in devs] or [("", "Default output")],
                             cur, self.engine.set_device)
-        m.addSection("Channels")
-        self._track_actions(m, [(k, label) for k, (label, _n) in CHANNELS.items()],
-                            self.store.setting("channels") or "",
-                            lambda mode: self.sidebar._channels_picked(mode) or self.sidebar.channels.select(mode))
+        ch = m.addMenu("Channels")          # a submenu: Qt's menus don't show section titles
+        self._track_actions(ch, [(k, label) for k, (label, _n) in CHANNELS.items()],
+                            self.store.setting("channels") or "", self.sidebar.pick_channels)
         m.addSeparator()
         m.addAction(icon("tune", theme.TEXT, 16), "Audio settings…", lambda: self.open_sidebar_tab("audio"))
         return m
@@ -254,12 +253,11 @@ class MenusMixin:
                     a.setChecked(e.live["aspect"] == v)
                     grp.addAction(a)
                     a.triggered.connect(lambda _=False, v=v: (e.set_aspect(v), self.sidebar.aspect.select(v)))
-                if not self.isFullScreen():
-                    vm.addSection("Window size")
-                    for label, f in (("50%", 0.5), ("100%", 1.0), ("200%", 2.0), ("As big as fits", 0.0)):
-                        vm.addAction(label, lambda f=f: self.say(self.size_window_to_video(f)))
                 vm.addSeparator()
-                vm.addAction(k("Copy the picture", "copy_frame"), lambda: self.do("copy_frame", key=False))
+                if not self.isFullScreen():
+                    ws = vm.addMenu("Window size")
+                    for label, f in (("50%", 0.5), (k("100%", "window_fit"), 1.0), ("200%", 2.0), ("As big as fits", 0.0)):
+                        ws.addAction(label, lambda f=f: self.say(self.size_window_to_video(f)))
                 vm.addAction("Video settings…", lambda: self.open_sidebar_tab("video"))
             sm = m.addMenu(icon("speed", theme.TEXT, 16), "Speed")
             grp2 = QActionGroup(sm)
@@ -270,7 +268,8 @@ class MenusMixin:
                 grp2.addAction(a)
                 a.triggered.connect(lambda _=False, r=r: self.set_rate(r))
             m.addMenu(self.build_repeat_menu(m))
-            if not self.bottom.skip.isHidden() or (self.show_skips()[0] and e.time() < self.show_skips()[0]):
+            intro = self.show_skips()[0]
+            if not self.bottom.skip.isHidden() or (intro and e.time() < intro):
                 m.addAction(k("Skip intro", "skip_intro"), lambda: self.do("skip_intro", key=False))
             if is_url(e.current):
                 m.addAction(k("Stop recording" if self.recorder.busy() else "Record the stream", "record"),
@@ -280,8 +279,9 @@ class MenusMixin:
             m.addAction(icon("bookmark_add", theme.TEXT, 16), k("Add bookmark", "bookmark"), lambda: self.do("bookmark", key=False))
             if video:
                 m.addAction(icon("snapshot", theme.TEXT, 16), "Take a snapshot", lambda: self.do("snapshot", key=False))
+                m.addAction(k("Copy the picture", "copy_frame"), lambda: self.do("copy_frame", key=False))
             if not is_url(e.current) and not e.is_disc():
-                m.addAction(icon("trash", theme.TEXT, 16), k(f"Move the file to the {trash_word()}", "trash"),
+                m.addAction(icon("trash", theme.TEXT, 16), k(f"Move to the {trash_word()}", "trash"),
                             lambda: self.do("trash", key=False))
             m.addSeparator()
         m.addAction(icon("sidebar_left", theme.TEXT, 16), k("Library and queue", "library"), lambda: self.toggle_library())

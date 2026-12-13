@@ -1,26 +1,33 @@
-"""The settings panel's 1.9 parts: subtitle lines and a second subtitle file (Subtitles), sound channels,
+"""The settings panel's 1.9 parts: subtitle lines, a second subtitle file and read aloud (Subtitles), sound channels,
 pitch and song loudness (Audio), banding and noise (Video), skipping the intro and credits, saving a clip,
 recording a stream and the sleep timer's ending (Playback)."""
 import os
 
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QCheckBox, QComboBox, QHBoxLayout, QPushButton
+from PySide6.QtCore import Qt, QTimer
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
+                               QWidget)
 
+from . import theme
 from .engine import CHANNELS, MAX_PITCH, REPLAY_GAIN
+from .icons import icon
+from .speech import RATE_STEPS
 from .sub_lines import subtitle_file
 from .util import fmt_time, is_url
 from .widgets import ChipGroup, muted, section
-from .window_extras import sleep_actions
+from .window_extras import sleep_actions, then_text
 
 CHOOSE_FILE = "\x00choose"
 
 
 def _buttons(*specs):
+    """A row of buttons from (text, tooltip, callback) or (text, tooltip, callback, icon name)."""
     row = QHBoxLayout()
     row.setSpacing(6)
     out = []
-    for text, tip, fn in specs:
+    for text, tip, fn, *glyph in specs:
         b = QPushButton(text)
+        if glyph:
+            b.setIcon(icon(glyph[0], theme.TEXT, 14))
         b.setToolTip(tip)
         b.clicked.connect(fn)
         row.addWidget(b)
@@ -38,9 +45,12 @@ class SidebarExtrasMixin:
         win = self.win
         lay.addWidget(section("Lines"))
         row, (self.line_prev, self.line_again, self.line_next) = _buttons(
-            ("◀ Previous", "Go to the previous subtitle line (Alt+Left)", lambda: win.do("sub_prev_line", key=False)),
-            ("Again", "Play this line again (Alt+Down)", lambda: win.do("sub_replay_line", key=False)),
-            ("Next ▶", "Go to the next subtitle line (Alt+Right)", lambda: win.do("sub_next_line", key=False)))
+            ("Previous", "Go to the previous subtitle line (Alt+Left)", lambda: win.do("sub_prev_line", key=False),
+             "chevron_left"),
+            ("Again", "Play this line again (Alt+Down)", lambda: win.do("sub_replay_line", key=False), "repeat_one"),
+            ("Next", "Go to the next subtitle line (Alt+Right)", lambda: win.do("sub_next_line", key=False),
+             "chevron_right"))
+        self.line_next.setLayoutDirection(Qt.RightToLeft)      # the arrow after the word
         lay.addLayout(row)
         self.line_list = QPushButton("All lines…")
         self.line_list.setToolTip("Every line of the subtitle file, with a search box. Click one to go there.")
@@ -73,14 +83,11 @@ class SidebarExtrasMixin:
         c.setCurrentIndex(max(0, c.findData(win.second_sub_path)))
         c.setEnabled(bool(e.current) and not is_url(e.current or ""))
         c.blockSignals(False)
-        if not e.current:
-            self.lines_note.setText("")
-        elif has_file:
-            self.lines_note.setText("Lines come from the subtitle file. Subtitles inside the video can't be "
-                                    "used for these.")
-        else:
-            self.lines_note.setText("These need a subtitle file: add one, download one, or put it next to "
-                                    "the video.")
+        # only said when it matters: the buttons above are greyed out
+        note = "" if not e.current or has_file else ("Lines need a subtitle file: add one, download one, or put "
+                                                    "it next to the video. Subtitles inside the video can't be used.")
+        self.lines_note.setText(note)
+        self.lines_note.setVisible(bool(note))
 
     def _second_picked(self, i):
         path = self.second_combo.itemData(i)
@@ -89,6 +96,92 @@ class SidebarExtrasMixin:
         else:
             self.win.set_second_subs(path or "")
         self.refresh_sub_lines()
+
+    # ================================================================ read aloud (#103)
+    def _extras_read_aloud(self, lay):
+        """Each line of the subtitle file said as it comes up, with the computer's own voices."""
+        from .sidebar import ValueSlider
+        lay.addWidget(section("Read aloud"))
+        self.ra_on = QCheckBox("Read the subtitles aloud")
+        self.ra_on.setToolTip("Says each subtitle line as it comes up, with the voices your computer already has")
+        self.ra_on.toggled.connect(lambda on: self.win.toast(self.win.set_read_aloud(on)))
+        lay.addWidget(self.ra_on)
+        self.ra_note = muted("")
+        self.ra_note.setWordWrap(True)
+        lay.addWidget(self.ra_note)
+        self.ra_box = QWidget()
+        g = QGridLayout(self.ra_box)
+        g.setContentsMargins(0, 0, 0, 0)
+        g.setHorizontalSpacing(8)
+        g.setVerticalSpacing(6)
+        self.ra_file = QComboBox()
+        self.ra_file.setToolTip("The subtitle file that's read aloud")
+        self.ra_file.activated.connect(lambda i: self.win.read_aloud.pick(self.ra_file.itemData(i)))
+        self.ra_voice = QComboBox()
+        self.ra_voice.activated.connect(lambda i: self.win.read_aloud.set_voice(self.ra_voice.itemData(i)))
+        self.ra_rate = QComboBox()
+        for pct in RATE_STEPS:
+            self.ra_rate.addItem(f"{pct}%", pct)
+        self.ra_rate.setToolTip("How fast the voice speaks. A long line with little time is read a bit faster, "
+                                "so it's finished before the next one")
+        self.ra_rate.activated.connect(lambda i: self.win.read_aloud.set_rate(self.ra_rate.itemData(i)))
+        for row, (label, w) in enumerate((("File", self.ra_file), ("Voice", self.ra_voice), ("Speed", self.ra_rate))):
+            g.addWidget(QLabel(label), row, 0)
+            g.addWidget(w, row, 1)
+            # long file and voice names mustn't widen the panel
+            w.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            w.setMinimumContentsLength(6)
+            w.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        g.setColumnStretch(1, 1)
+        g.addWidget(QLabel("Volume"), 3, 0)
+        self.ra_volume = ValueSlider(0, 100, 5, 100, lambda v: f"{v}%")
+        self.ra_volume.changed.connect(lambda v: self.win.read_aloud.set_volume(v))
+        g.addWidget(self.ra_volume, 3, 1)
+        self.ra_skip = QCheckBox("Skip sound descriptions")
+        self.ra_skip.setToolTip("Leaves out [door slams], (LAUGHS), ♪ music ♪ and speaker names such as JOHN:")
+        self.ra_skip.toggled.connect(lambda on: self.win.read_aloud.set_skip_sounds(on))
+        g.addWidget(self.ra_skip, 4, 0, 1, 2)
+        lay.addWidget(self.ra_box)
+        self._ra_filled = False
+        self.win.read_aloud.changed.connect(self.refresh_read_aloud)
+
+    def refresh_read_aloud(self):
+        """Show the read aloud settings: on or off, the file it reads and why it can't (#103)."""
+        ra, st = self.win.read_aloud, self.store
+        if not self._ra_filled:
+            # The voices are looked up the first time this is shown
+            self._ra_filled = True
+            self.ra_voice.clear()
+            for vid, name in ra.voice.voices():
+                self.ra_voice.addItem(name, vid)
+            self.ra_voice.setCurrentIndex(max(0, self.ra_voice.findData(st.setting("read_aloud_voice") or "")))
+            self.ra_rate.setCurrentIndex(max(0, self.ra_rate.findData(st.setting("read_aloud_rate") or 100)))
+            self.ra_volume.set_value(int(st.setting("read_aloud_volume")))
+            self.ra_skip.blockSignals(True)
+            self.ra_skip.setChecked(bool(st.setting("read_aloud_skip_sounds")))
+            self.ra_skip.blockSignals(False)
+        can = ra.available()
+        self.ra_on.blockSignals(True)
+        self.ra_on.setChecked(ra.on() and can)
+        self.ra_on.setEnabled(can)
+        self.ra_on.blockSignals(False)
+        self.ra_file.clear()
+        for path in ra.files:
+            self.ra_file.addItem(os.path.basename(path), path)
+        self.ra_file.setCurrentIndex(max(0, self.ra_file.findData(ra.source)))
+        if not can:
+            note = ra.reason()
+        elif not self.engine.current:
+            note = "Reads the subtitle file of the video you play."
+        elif not ra.files:
+            note = ("This video has no subtitle file to read. Add one or find one online. Subtitles inside "
+                    "the video file can't be read aloud.")
+        else:
+            note = ""
+        self.ra_note.setText(note)
+        self.ra_note.setVisible(bool(note))
+        self.ra_box.setEnabled(can)
+        self.ra_file.setEnabled(len(ra.files) > 1)
 
     # ================================================================ audio
     def _extras_audio(self, lay):
@@ -130,6 +223,11 @@ class SidebarExtrasMixin:
         self.replay_gain.picked.connect(self._replay_gain_picked)
         lay.addWidget(self.replay_gain)
         lay.addWidget(muted("Uses the ReplayGain tags that music players and taggers write into songs."))
+
+    def pick_channels(self, mode):
+        """From the Audio menu: as if the chip was clicked."""
+        self.channels.select(mode)
+        self._channels_picked(mode)
 
     def _channels_picked(self, mode):
         restarted = self.engine.set_channels(mode)
@@ -229,8 +327,8 @@ class SidebarExtrasMixin:
 
     def _extras_sleep(self, lay):
         self.sleep_action = QComboBox()
-        for k, label in sleep_actions().items():
-            self.sleep_action.addItem(f"Then: {label.lower()}" if k != "pause" else "Then: pause", k)
+        for k in sleep_actions():
+            self.sleep_action.addItem(f"Then: {then_text(k)}", k)
         i = self.sleep_action.findData(self.store.setting("sleep_action"))
         self.sleep_action.setCurrentIndex(max(0, i))
         self.sleep_action.setToolTip("What happens when the timer ends. Sleep and shut down wait 30 seconds, "

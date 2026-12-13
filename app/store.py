@@ -81,7 +81,7 @@ def ratio_label(value: str) -> str:
     """The name shown for an aspect ratio or crop value, e.g. 2.21:1 for VLC's 221:100."""
     bars, shape = split_crop(value)
     if bars:                            # the auto crop (#100), maybe followed by a shape
-        return f"No black bars, then {ratio_label(shape)}" if shape else "Auto"
+        return f"{ratio_label(shape)} after the black bars" if shape else "Auto"
     if value == FILL_CROP:
         return "Fill window"
     return next((label for label, v in RATIOS.values() if v == value), value)
@@ -150,7 +150,7 @@ DEFAULT_SHORTCUTS = {
     "copy_frame": ("Copy the picture", "Ctrl+Shift+C"),
     "save_clip": ("Save the repeated part (A–B) as a clip", ""),
     "record": ("Record the stream on or off", ""),
-    "trash": ("Move this file to the Recycle Bin", ""),
+    "trash": ("Move this file to the Recycle Bin (Trash)", ""),
     "window_fit": ("Window size to the video", ""),
 }
 

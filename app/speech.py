@@ -131,7 +131,7 @@ class SapiVoice(Voice):
     CLSID_SpObjectToken = "{EF411752-3736-4CB4-9C8C-8EF4CCB58EFE}"
     IID_ISpObjectToken = "{14056589-E16C-11D2-BB90-00C04F8EE6C0}"
     # vtable slots: IUnknown 0-2, ISpNotifySource 3-9, ISpEventSource 10-12, then ISpVoice's own
-    RELEASE, PAUSE, RESUME, SET_VOICE, SPEAK, SET_RATE, SET_VOLUME, WAIT = 2, 16, 17, 18, 20, 28, 30, 32
+    PAUSE, RESUME, SET_VOICE, SPEAK, SET_RATE, SET_VOLUME = 16, 17, 18, 20, 28, 30
     SET_ID = 15            # ISpObjectToken::SetId (IUnknown 0-2, ISpDataKey 3-14)
     SPF_ASYNC, SPF_PURGEBEFORESPEAK, SPF_IS_NOT_XML = 1, 2, 16
     TOKENS = (r"SOFTWARE\Microsoft\Speech\Voices\Tokens", r"SOFTWARE\Microsoft\Speech_OneCore\Voices\Tokens")
@@ -139,38 +139,13 @@ class SapiVoice(Voice):
     def __init__(self):
         super().__init__()
         import ctypes
-        import uuid
-        self.ct = ctypes
-        self.ptr = ctypes.c_void_p()
-        self.token = None
+        from . import wincom
+        self.ct, self.com, self._call = ctypes, wincom, wincom.call
         self._paused = False
         self._applied = (None, None)
-        self._uuid = uuid
-        ole32 = ctypes.windll.ole32
-        ole32.CoInitializeEx.restype = ctypes.c_long
-        ole32.CoCreateInstance.restype = ctypes.c_long
-        ole32.CoInitializeEx(None, 2)                   # already done by Qt: S_FALSE or RPC_E_CHANGED_MODE
-        self.ole32 = ole32
-        hr = ole32.CoCreateInstance(ctypes.byref(self._guid(self.CLSID_SpVoice)), None, 1,
-                                    ctypes.byref(self._guid(self.IID_ISpVoice)), ctypes.byref(self.ptr))
-        if hr < 0 or not self.ptr.value:
-            self.ptr = None
+        self.ptr = wincom.create(self.CLSID_SpVoice, self.IID_ISpVoice)
+        if self.ptr is None:
             self.reason = "Windows speech isn't working on this PC"
-
-    def _guid(self, s):
-        ct = self.ct
-
-        class GUID(ct.Structure):
-            _fields_ = [("data", ct.c_ubyte * 16)]
-        g = GUID()
-        ct.memmove(ct.byref(g), self._uuid.UUID(s).bytes_le, 16)
-        return g
-
-    def _call(self, obj, slot, argtypes, *args) -> int:
-        ct = self.ct
-        vtbl = ct.cast(obj, ct.POINTER(ct.POINTER(ct.c_void_p)))[0]
-        fn = ct.WINFUNCTYPE(ct.c_long, ct.c_void_p, *argtypes)(vtbl[slot])
-        return fn(obj, *args)
 
     def voices(self):
         import winreg
@@ -202,19 +177,14 @@ class SapiVoice(Voice):
         """Hand SAPI the voice, speed and volume picked, when they changed."""
         ct = self.ct
         if self._applied[0] != self.voice:
-            token = ct.c_void_p()
             ok = False
-            if self.voice:
-                hr = self.ole32.CoCreateInstance(ct.byref(self._guid(self.CLSID_SpObjectToken)), None, 1,
-                                                 ct.byref(self._guid(self.IID_ISpObjectToken)), ct.byref(token))
-                if hr >= 0 and token.value:
-                    ok = self._call(token, self.SET_ID, (ct.c_wchar_p, ct.c_wchar_p, ct.c_int),
-                                    None, self.voice, 0) >= 0
-                    ok = ok and self._call(self.ptr, self.SET_VOICE, (ct.c_void_p,), token) >= 0
+            token = self.com.create(self.CLSID_SpObjectToken, self.IID_ISpObjectToken) if self.voice else None
+            if token is not None:
+                ok = self._call(token, self.SET_ID, (ct.c_wchar_p, ct.c_wchar_p, ct.c_int), None, self.voice, 0) >= 0
+                ok = ok and self._call(self.ptr, self.SET_VOICE, (ct.c_void_p,), token) >= 0
+                self._call(token, self.com.RELEASE, ())
             if not ok:
                 self._call(self.ptr, self.SET_VOICE, (ct.c_void_p,), None)    # the default voice
-            if token.value:
-                self._call(token, self.RELEASE, ())
             self._applied = (self.voice, self._applied[1])
         settings = (self.line_rate(boost), self.volume)
         if self._applied[1] != settings:
@@ -256,7 +226,7 @@ class SapiVoice(Voice):
     def close(self):
         if self.ptr:
             self.stop()
-            self._call(self.ptr, self.RELEASE, ())
+            self._call(self.ptr, self.com.RELEASE, ())
             self.ptr = None
 
 

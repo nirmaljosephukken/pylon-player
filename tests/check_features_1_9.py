@@ -496,7 +496,7 @@ class WindowFeatures(unittest.TestCase):
         self.assertIn("Recording is for streams", w.toggle_record())
         w.ab_loop = [10_000, 20_000]
         started = []
-        w.clipper.start = lambda target, prefix, a, b, kind="clip": (started.append((target, a, b)), True)[1]
+        w.clipper.start = lambda target, prefix, a, b: (started.append((target, a, b)), True)[1]
         with patch.object(clips, "clips_dir", lambda: self.temp.name), \
                 patch.object(window_extras, "clips_dir", lambda: self.temp.name):
             self.assertEqual(w.save_clip(), "Saving 0:10 – 0:20 as a clip")
@@ -504,7 +504,7 @@ class WindowFeatures(unittest.TestCase):
         e.current = "https://x.test/live.m3u8"
         self.assertIn("record a stream instead", w.save_clip())
         rec = []
-        w.recorder.start = lambda target, prefix, a=None, b=None, extra=None, kind="": (rec.append(extra), True)[1]
+        w.recorder.start = lambda target, prefix, a=None, b=None, extra=None: (rec.append(extra), True)[1]
         w.recorder.busy = lambda: bool(rec)
         e.url_options[e.current] = [":http-referrer=https://x.test/"]
         with patch.object(window_extras, "clips_dir", lambda: self.temp.name):

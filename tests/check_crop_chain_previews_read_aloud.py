@@ -70,9 +70,9 @@ class CropValues(unittest.TestCase):
                              ("auto+fill", (True, FILL_CROP)), ("221:100", (False, "221:100"))):
             self.assertEqual(split_crop(value), parts, value)
             self.assertEqual(join_crop(*parts), value)
-        self.assertEqual(ratio_label("auto+16:10"), "No black bars, then 16:10")
-        self.assertEqual(ratio_label("auto+fill"), "No black bars, then Fill window")
-        self.assertEqual(ratio_label("auto+221:100"), "No black bars, then 2.21:1")
+        self.assertEqual(ratio_label("auto+16:10"), "16:10 after the black bars")
+        self.assertEqual(ratio_label("auto+fill"), "Fill window after the black bars")
+        self.assertEqual(ratio_label("auto+221:100"), "2.21:1 after the black bars")
         self.assertEqual(ratio_label(FILL_CROP), "Fill window")
         self.assertEqual(ratio_label(AUTO_CROP), "Auto")
 
@@ -184,7 +184,7 @@ class WindowChain(unittest.TestCase):
         self.assertEqual(e.live["crop"], "")                # nothing picked yet: nothing happens
         sb._crop_picked("16:10")
         self.assertEqual(e.live["crop"], "auto+16:10")
-        self.assertEqual(self.toasts[-1], "Crop: No black bars, then 16:10, looking for black bars")
+        self.assertEqual(self.toasts[-1], "Crop: looking for black bars, then 16:10")
         self.assertEqual(len(self.started), 1)
         w._auto_crop_found(self.film, (240, 0, 240, 0))
         self.assertEqual(e.auto_borders, (240, 0, 240, 0))
@@ -193,7 +193,7 @@ class WindowChain(unittest.TestCase):
         # Fill next: the bars are known for this file, so it's straight away
         sb._crop_picked(FILL_CROP)
         self.assertEqual(e.live["crop"], "auto+fill")
-        self.assertEqual(self.toasts[-1], "Crop: No black bars, then Fill window")
+        self.assertEqual(self.toasts[-1], "Crop: cut off the black bars, cropped to Fill window")
         # unticking keeps the shape and drops the bars
         sb.crop_bars.setChecked(False)
         self.assertEqual(e.live["crop"], FILL_CROP)
@@ -222,7 +222,7 @@ class WindowChain(unittest.TestCase):
     def test_next_crop_key_keeps_the_box(self):
         w, e = self.win, self.win.engine
         w.store.set_setting("crop_bars_first", True)
-        self.assertEqual(w._act_cycle_chip("cycle_crop"), "Crop: No black bars, then 16:9, looking for black bars")
+        self.assertEqual(w._act_cycle_chip("cycle_crop"), "Crop: looking for black bars, then 16:9")
         self.assertEqual(e.live["crop"], "auto+16:9")
         w._auto_crop_found(self.film, (240, 0, 240, 0))
         w._act_cycle_chip("cycle_crop")

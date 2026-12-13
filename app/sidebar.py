@@ -17,7 +17,6 @@ from .engine import (CUSTOM_EQ, DEFAULT_SUB_STYLE, EQ_RANGE, NAV_ACTIVATE, NAV_D
                      VISUALIZERS)
 from .icons import icon
 from .sidebar_extras import SidebarExtrasMixin
-from .speech import RATE_STEPS
 from .util import (SPEED_PRESETS, subtitle_query, find_subtitle_candidates, fmt_delay, fmt_time, is_url,
                    match_subtitle, parse_subtitles)
 from .store import AUTO_CROP, FILL_CROP, QUEUE_MODES, join_crop, ratio_label, split_crop
@@ -361,50 +360,7 @@ class SettingsSidebar(SidebarExtrasMixin, QWidget):
         lay.addWidget(self.sub_delay)
         self._extras_subtitles(lay)          # lines and a second subtitle file (sidebar_extras.py)
 
-        # #103: each line of the subtitle file said as it comes up, with the computer's own voices
-        lay.addWidget(section("Read aloud"))
-        self.ra_on = QCheckBox("Read the subtitles aloud")
-        self.ra_on.setToolTip("Says each subtitle line as it comes up, with the voices your computer already has")
-        self.ra_on.toggled.connect(lambda on: self.win.toast(self.win.set_read_aloud(on)))
-        lay.addWidget(self.ra_on)
-        self.ra_note = muted("")
-        self.ra_note.setWordWrap(True)
-        lay.addWidget(self.ra_note)
-        self.ra_box = QWidget()
-        g = QGridLayout(self.ra_box)
-        g.setContentsMargins(0, 0, 0, 0)
-        g.setHorizontalSpacing(8)
-        g.setVerticalSpacing(6)
-        self.ra_file = QComboBox()
-        self.ra_file.setToolTip("The subtitle file that's read aloud")
-        self.ra_file.activated.connect(lambda i: self.win.read_aloud.pick(self.ra_file.itemData(i)))
-        self.ra_voice = QComboBox()
-        self.ra_voice.activated.connect(lambda i: self.win.read_aloud.set_voice(self.ra_voice.itemData(i)))
-        self.ra_rate = QComboBox()
-        for pct in RATE_STEPS:
-            self.ra_rate.addItem(f"{pct}%", pct)
-        self.ra_rate.setToolTip("How fast the voice speaks. A long line with little time is read a bit faster, "
-                                "so it's finished before the next one")
-        self.ra_rate.activated.connect(lambda i: self.win.read_aloud.set_rate(self.ra_rate.itemData(i)))
-        for row, (label, w) in enumerate((("File", self.ra_file), ("Voice", self.ra_voice), ("Speed", self.ra_rate))):
-            g.addWidget(QLabel(label), row, 0)
-            g.addWidget(w, row, 1)
-            # long file and voice names mustn't widen the panel
-            w.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-            w.setMinimumContentsLength(6)
-            w.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
-        g.setColumnStretch(1, 1)
-        g.addWidget(QLabel("Volume"), 3, 0)
-        self.ra_volume = ValueSlider(0, 100, 5, 100, lambda v: f"{v}%")
-        self.ra_volume.changed.connect(lambda v: self.win.read_aloud.set_volume(v))
-        g.addWidget(self.ra_volume, 3, 1)
-        self.ra_skip = QCheckBox("Skip sound descriptions")
-        self.ra_skip.setToolTip("Leaves out [door slams], (LAUGHS), ♪ music ♪ and speaker names such as JOHN:")
-        self.ra_skip.toggled.connect(lambda on: self.win.read_aloud.set_skip_sounds(on))
-        g.addWidget(self.ra_skip, 4, 0, 1, 2)
-        lay.addWidget(self.ra_box)
-        self._ra_filled = False
-        self.win.read_aloud.changed.connect(self.refresh_read_aloud)
+        self._extras_read_aloud(lay)         # #103 (sidebar_extras.py)
 
         lay.addWidget(section("Look"))
         mode = QHBoxLayout()
@@ -469,44 +425,6 @@ class SettingsSidebar(SidebarExtrasMixin, QWidget):
         self.sub_lang.currentTextChanged.connect(lambda t: self.store.set_setting("sub_lang", t.strip()))
         lay.addWidget(self.sub_lang)
         lay.addStretch(1)
-
-    def refresh_read_aloud(self):
-        """Show the read aloud settings: on or off, the file it reads and why it can't (#103)."""
-        ra, st = self.win.read_aloud, self.store
-        if not self._ra_filled:
-            # The voices are looked up the first time this is shown
-            self._ra_filled = True
-            self.ra_voice.clear()
-            for vid, name in ra.voice.voices():
-                self.ra_voice.addItem(name, vid)
-            self.ra_voice.setCurrentIndex(max(0, self.ra_voice.findData(st.setting("read_aloud_voice") or "")))
-            self.ra_rate.setCurrentIndex(max(0, self.ra_rate.findData(st.setting("read_aloud_rate") or 100)))
-            self.ra_volume.set_value(int(st.setting("read_aloud_volume")))
-            self.ra_skip.blockSignals(True)
-            self.ra_skip.setChecked(bool(st.setting("read_aloud_skip_sounds")))
-            self.ra_skip.blockSignals(False)
-        can = ra.available()
-        self.ra_on.blockSignals(True)
-        self.ra_on.setChecked(ra.on() and can)
-        self.ra_on.setEnabled(can)
-        self.ra_on.blockSignals(False)
-        self.ra_file.clear()
-        for path in ra.files:
-            self.ra_file.addItem(os.path.basename(path), path)
-        self.ra_file.setCurrentIndex(max(0, self.ra_file.findData(ra.source)))
-        if not can:
-            note = ra.reason()
-        elif not self.engine.current:
-            note = "Reads the subtitle file of the video you play."
-        elif not ra.files:
-            note = ("This video has no subtitle file to read. Add one or find one online. Subtitles inside "
-                    "the video file can't be read aloud.")
-        else:
-            note = ""
-        self.ra_note.setText(note)
-        self.ra_note.setVisible(bool(note))
-        self.ra_box.setEnabled(can)
-        self.ra_file.setEnabled(len(ra.files) > 1)
 
     def _set_sub_delay(self, ms):
         self.engine.set_sub_delay(ms)
@@ -627,7 +545,7 @@ class SettingsSidebar(SidebarExtrasMixin, QWidget):
         self._extras_audio(lay)              # channels, pitch, songs at the same loudness
         lay.addWidget(section("Visualization"))
         # VLC's visualizations while sound with no video plays (#85)
-        self.visualizer = ChipGroup([(v[0], k) for k, v in VISUALIZERS.items()], cols=3,
+        self.visualizer = ChipGroup([(v[0], k) for k, v in VISUALIZERS.items()], cols=2,   # Spectrometer needs the room
                                     tips={"": "Off: songs show their cover and details.",
                                           "goom": "Goom: not in every VLC build.",
                                           "glspectrum": "3D spectrum: needs OpenGL, not in every VLC build."})
@@ -711,7 +629,7 @@ class SettingsSidebar(SidebarExtrasMixin, QWidget):
         self.aspect.picked.connect(lambda v: (self.engine.set_aspect(v), self.win.toast(f"Aspect ratio: {ratio_label(v) or 'Auto'}")))
         lay.addWidget(self.aspect)
 
-        lay.addWidget(section("Crop and zoom"))
+        lay.addWidget(section("Crop"))
         self.crop = ChipGroup([], cols=3, tips={
             "": "Show the whole picture",
             AUTO_CROP: "Find the black bars that are part of the picture itself and cut them off",
@@ -728,6 +646,7 @@ class SettingsSidebar(SidebarExtrasMixin, QWidget):
         self.refresh_ratio_rows()
         self.aspect.select("")
         self.crop.select("")
+        lay.addWidget(section("Zoom"))
         self.zoom = ChipGroup([("Fit", 0.0), ("0.5x", 0.5), ("1x", 1.0), ("2x", 2.0)], cols=4)
         self.zoom.picked.connect(lambda v: (self.engine.set_zoom(v), self.win.toast(f"Zoom: {'Fit' if not v else f'{v:g}x'}")))
         self.zoom.select(0.0)

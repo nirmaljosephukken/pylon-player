@@ -30,7 +30,7 @@ from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QObject, Signal
 from PySide6.QtGui import QImage
 
 from . import engine as engine_mod
-from .background import BackgroundJob, cache_dir, file_key
+from .background import BackgroundJob, cache_dir, file_key, prune_cache
 
 THUMB_W = 320          # pixels; shown at about half size on normal screens
 MAX_THUMBS = 150
@@ -84,33 +84,15 @@ def prune_previews(folder: str, keep_files: int = CACHE_FILES, keep_bytes: int =
     """Keep the most recently used previews within keep_files files and keep_bytes bytes. Contact sheets
     from before 1.9.0 (.jpg with a .json) aren't read any more, so they go."""
     try:
-        names = os.listdir(folder)
+        old = [n for n in os.listdir(folder) if n.endswith(".jpg") or (n.endswith(".json") and not n.endswith(".pv.json"))]
     except OSError:
         return
-    for n in names:
-        if n.endswith(".jpg") or (n.endswith(".json") and not n.endswith(".pv.json")):
-            try:
-                os.remove(os.path.join(folder, n))
-            except OSError:
-                pass
-    blobs = []
-    for n in names:
-        if n.endswith(".pv"):
-            f = os.path.join(folder, n)
-            try:
-                blobs.append((os.path.getmtime(f), os.path.getsize(f), f))
-            except OSError:
-                pass
-    blobs.sort(reverse=True)                     # newest first
-    total = 0
-    for i, (_t, size, f) in enumerate(blobs):
-        total += size
-        if i >= keep_files or total > keep_bytes:
-            for ext in ("", ".json"):
-                try:
-                    os.remove(f + ext)
-                except OSError:
-                    pass
+    for n in old:
+        try:
+            os.remove(os.path.join(folder, n))
+        except OSError:
+            pass
+    prune_cache(folder, ".pv", keep_files, (".pv.json",), keep_bytes)
 
 
 def _cache_dir() -> str:

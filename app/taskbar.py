@@ -1,7 +1,7 @@
 """Windows taskbar extras: the video's progress in Pylon's taskbar button, and Previous, Play/Pause and
 Next buttons under the window's taskbar preview, the way MPC-HC and VLC do it.
 
-It is ITaskbarList3 from shobjidl.h through COM with ctypes (like the Windows voices in speech.py), on
+It is ITaskbarList3 from shobjidl.h through COM with ctypes (wincom.py, shared with the Windows voices), on
 the window's own thread. The buttons send WM_COMMAND to the window, which a native event filter picks up.
 Nothing here runs on Linux or macOS."""
 import sys
@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QApplication
 CLSID_TASKBAR = "{56FDF344-FD6D-11d0-958A-006097C9A090}"
 IID_TASKBAR3 = "{EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF}"
 # vtable slots: IUnknown 0-2, ITaskbarList 3-7, ITaskbarList2 8, then ITaskbarList3's own
-RELEASE, HR_INIT, SET_PROGRESS_VALUE, SET_PROGRESS_STATE, ADD_BUTTONS, UPDATE_BUTTONS = 2, 3, 9, 10, 15, 16
+HR_INIT, SET_PROGRESS_VALUE, SET_PROGRESS_STATE, ADD_BUTTONS, UPDATE_BUTTONS = 3, 9, 10, 15, 16
 TBPF_NOPROGRESS, TBPF_NORMAL, TBPF_PAUSED = 0, 2, 8
 THB_ICON, THB_TOOLTIP, THB_FLAGS = 2, 4, 8
 THBF_ENABLED, THBF_DISABLED = 0, 1
@@ -76,18 +76,11 @@ class Taskbar(QObject):
         if not self.supported() or self.ptr is not None:
             return self.ptr is not None
         import ctypes
-        import uuid
-        self.ct, self._uuid = ctypes, uuid
-        ole32 = ctypes.windll.ole32
-        ole32.CoInitializeEx.restype = ctypes.c_long
-        ole32.CoCreateInstance.restype = ctypes.c_long
-        ole32.CoInitializeEx(None, 2)
-        ptr = ctypes.c_void_p()
-        hr = ole32.CoCreateInstance(ctypes.byref(self._guid(CLSID_TASKBAR)), None, 1,
-                                    ctypes.byref(self._guid(IID_TASKBAR3)), ctypes.byref(ptr))
-        if hr < 0 or not ptr.value:
+        from . import wincom
+        self.ct, self.com = ctypes, wincom
+        self.ptr = wincom.create(CLSID_TASKBAR, IID_TASKBAR3)
+        if self.ptr is None:
             return False
-        self.ptr = ptr
         if self._call(HR_INIT, ()) < 0:
             self.close()
             return False
@@ -100,20 +93,8 @@ class Taskbar(QObject):
         self._add_buttons()        # the button usually exists already; if not, TaskbarButtonCreated adds them
         return True
 
-    def _guid(self, s):
-        ct = self.ct
-
-        class GUID(ct.Structure):
-            _fields_ = [("data", ct.c_ubyte * 16)]
-        g = GUID()
-        ct.memmove(ct.byref(g), self._uuid.UUID(s).bytes_le, 16)
-        return g
-
     def _call(self, slot, argtypes, *args) -> int:
-        ct = self.ct
-        vtbl = ct.cast(self.ptr, ct.POINTER(ct.POINTER(ct.c_void_p)))[0]
-        fn = ct.WINFUNCTYPE(ct.c_long, ct.c_void_p, *argtypes)(vtbl[slot])
-        return fn(self.ptr, *args)
+        return self.com.call(self.ptr, slot, argtypes, *args)
 
     def _hicon(self, name: str):
         if name not in self._icons:
@@ -196,7 +177,7 @@ class Taskbar(QObject):
         if self.ptr is not None:
             try:
                 self._call(SET_PROGRESS_STATE, (self.ct.c_void_p, self.ct.c_int), self.hwnd, TBPF_NOPROGRESS)
-                self._call(RELEASE, ())
+                self._call(self.com.RELEASE, ())
             except Exception:
                 pass
             self.ptr = None

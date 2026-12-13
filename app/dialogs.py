@@ -935,20 +935,6 @@ class PreferencesDialog(QDialog):
         fit.setChecked(bool(self.store.setting("fit_window")))
         fit.toggled.connect(lambda v: self.store.set_setting("fit_window", v))
         f.addWidget(fit)
-        screens = QFormLayout()
-        where = QComboBox()
-        where.setObjectName("fullscreen_screen")
-        for name, label in self.win.screen_choices():
-            where.addItem(label, name)
-        saved = self.store.setting("fullscreen_screen") or ""
-        if where.findData(saved) < 0:
-            where.addItem(f"{saved} (not connected)", saved)
-        where.setCurrentIndex(max(0, where.findData(saved)))
-        where.setToolTip("With two screens: full screen always opens on this one, and the window comes back "
-                         "where it was when you leave full screen.")
-        where.currentIndexChanged.connect(lambda _i: self.store.set_setting("fullscreen_screen", where.currentData()))
-        screens.addRow("Full screen on", where)
-        f.addLayout(screens)
         simple = QCheckBox("Show simplified names in the queue")
         simple.setChecked(bool(self.store.setting("simple_queue_names")))
         simple.setToolTip("Changes displayed titles only. Hover an item to see its original path.")
@@ -995,6 +981,18 @@ class PreferencesDialog(QDialog):
             choice.currentIndexChanged.connect(
                 lambda _, c=choice, k=key: self.store.set_setting(k, c.currentData()))
             tabs.addRow(label, choice)
+        where = QComboBox()
+        where.setObjectName("fullscreen_screen")
+        for name, label in self.win.screen_choices():
+            where.addItem(label, name)
+        saved = self.store.setting("fullscreen_screen") or ""
+        if where.findData(saved) < 0:
+            where.addItem(f"{saved} (not connected)", saved)
+        where.setCurrentIndex(max(0, where.findData(saved)))
+        where.setToolTip("With two screens: fullscreen always opens on this one, and the window comes back "
+                         "where it was when you leave fullscreen.")
+        where.currentIndexChanged.connect(lambda _i: self.store.set_setting("fullscreen_screen", where.currentData()))
+        tabs.addRow("Fullscreen on", where)
         f.addLayout(tabs)
         f.addWidget(info_label("Home screen sections",
                                "Drag a section by its handle to move it. Click the eye to show or hide it. "

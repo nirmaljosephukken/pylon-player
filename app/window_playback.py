@@ -46,6 +46,19 @@ class StreamProbe(QObject):
             self.finished.emit(url, name, channels)
 
 
+def crop_message(shape: str, borders) -> str:
+    """What the toast says once the auto crop has looked for black bars (borders None: it couldn't tell),
+    for Auto (shape "") or a crop chain (a ratio or Fill after the bars, #100)."""
+    if not shape:
+        if borders is None:
+            return "Crop: Auto couldn't tell, the pictures were too dark"
+        return "Crop: Auto cut off the black bars" if any(borders) else "Crop: Auto found no black bars"
+    then = f", cropped to {ratio_label(shape)}"
+    if borders is None:
+        return f"Crop: couldn't find black bars, the pictures were too dark{then}"
+    return f"Crop: cut off the black bars{then}" if any(borders) else f"Crop: no black bars found{then}"
+
+
 class PlaybackMixin:
     # The queue lives in self.play_queue (app/play_queue.py); these keep the short names working.
     @property
@@ -682,17 +695,16 @@ class PlaybackMixin:
         e = self.engine
         e.set_crop(value)
         self.sidebar.select_crop(value)
-        label = ratio_label(value) or "None"
-        if not split_crop(value)[0]:
+        bars, shape = split_crop(value)
+        if not bars:
             self.borders.cancel()
-            return f"Crop: {label}"
+            return f"Crop: {ratio_label(value) or 'None'}"
         if e.auto_borders is not None:          # already looked at this file
             self._announce_crop = False
-            if not any(e.auto_borders):
-                return f"Crop: {label}, no black bars found" if split_crop(value)[1] else "Crop: Auto found no black bars"
-            return f"Crop: {label}" if split_crop(value)[1] else "Crop: Auto cut off the black bars"
+            return crop_message(shape, e.auto_borders)
         self._announce_crop = True
-        return self.start_auto_crop() or f"Crop: {label}, looking for black bars"
+        return self.start_auto_crop() or (f"Crop: looking for black bars, then {ratio_label(shape)}" if shape
+                                          else "Crop: Auto, looking for black bars")
 
     def start_auto_crop(self, tries=0) -> str:
         """With a crop that cuts off black bars on, look for them in the file playing. Returns why it can't, or ""."""
@@ -719,21 +731,7 @@ class PlaybackMixin:
         if not self._announce_crop:
             return
         self._announce_crop = False
-        if not shape:
-            if borders is None:
-                self.toast("Crop: Auto couldn't tell, the pictures were too dark")
-            elif not any(borders):
-                self.toast("Crop: Auto found no black bars")
-            else:
-                self.toast("Crop: Auto cut off the black bars")
-            return
-        then = f", cropped to {ratio_label(shape)}"
-        if borders is None:
-            self.toast(f"Crop: couldn't find black bars, the pictures were too dark{then}")
-        elif not any(borders):
-            self.toast(f"Crop: no black bars found{then}")
-        else:
-            self.toast(f"Crop: cut off the black bars{then}")
+        self.toast(crop_message(shape, borders))
 
     def _hover_rested(self):
         """The pointer stayed on the seek bar: grab the frame there unless a preview is close already."""

@@ -7,7 +7,8 @@ import os
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from .speech import SubtitleReader, make_voice
-from .util import find_subtitle_candidates, is_url, match_subtitle, parse_subtitles
+from .sub_lines import local_subtitles
+from .util import parse_subtitles
 
 TICK_MS = 100
 
@@ -91,13 +92,7 @@ class ReadAloud(QObject):
         opens, when subtitles are added or downloaded, and when the setting changes."""
         e = self.engine
         cur = e.current
-        files = []
-        if cur and not is_url(cur):
-            found = match_subtitle(cur, find_subtitle_candidates(cur), "starts")
-            if found:
-                files.append(found)        # the one VLC loads by itself, with the same name
-        files += [p for p in e.extra_subs if p not in files and not is_url(p)]
-        files = [p for p in files if os.path.isfile(p)]
+        files = local_subtitles(e)
         new_video = cur != self._for
         self._for = cur
         source = self.source

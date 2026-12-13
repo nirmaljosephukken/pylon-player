@@ -555,7 +555,7 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
         page = self.stage.currentIndex()
         self._apply_pin()
         self._check_ab()                 # Repeat a part keeps going while minimized or hidden (#73)
-        self._extras_ui_tick()
+        self._second_tick()              # the second subtitles' line (window_extras.py)
         if page == PAGE_HOME or self.isMinimized() or not self.isVisible():
             self.video.unsetCursor()
             self._set_bars(False)

@@ -17,23 +17,27 @@ from .clips import Recorder, clip_prefix, clips_dir
 from .stage import PAGE_AUDIO, PAGE_VIDEO
 from .sub_lines import CueCache, SecondSubtitle, SubtitleLinesDialog, line_target, subtitle_file, text_at
 from .taskbar import Taskbar
-from .util import SUB_EXTS, display_name, fmt_time, is_url, short_path, trash_word
+from .util import SUB_EXTS, display_name, find_subtitle_candidates, fmt_time, is_url, short_path, trash_word
 
 INTRO_CHAPTER = re.compile(r"^\s*(op|opening|intro|introduction|opening credits|title sequence)\b", re.I)
 CREDITS_MIN_LEFT_MS = 10_000   # a file must be longer than its credits by this much before they're skipped
 FADE_S = 60                    # the sleep timer turns the sound down over its last minute
 POWER_WAIT_S = 30              # the computer sleeps or shuts down after this long, unless you cancel
-SLEEP_ACTIONS = {"pause": "Pause", "quit": "Quit Pylon", "sleep": "Put the computer to sleep",
-                 "shutdown": "Shut down the computer"}
+# what the sleep timer does when it ends: (what it's called, what the countdown says)
+SLEEP_ACTIONS = {"pause": ("Pause", "Pausing"), "quit": ("Quit Pylon", "Quitting"),
+                 "sleep": ("Put the computer to sleep", "Sleeping"), "shutdown": ("Shut down the computer", "Shutting down")}
 
 
 def sleep_actions() -> dict:
-    """The sleep timer's endings this system offers. macOS can only shut down through an app that asks
-    for permission to control the computer, so it isn't offered there."""
-    acts = dict(SLEEP_ACTIONS)
-    if sys.platform == "darwin":
-        acts.pop("shutdown")
-    return acts
+    """The sleep timer's endings this system offers, key -> name. macOS can only shut down through an app
+    that asks for permission to control the computer, so it isn't offered there."""
+    return {k: name for k, (name, _verb) in SLEEP_ACTIONS.items() if not (k == "shutdown" and sys.platform == "darwin")}
+
+
+def then_text(key: str) -> str:
+    """The sleep timer's ending as the second half of a sentence: "quit Pylon", "put the computer to sleep"."""
+    name = SLEEP_ACTIONS.get(key, SLEEP_ACTIONS["pause"])[0]
+    return name[0].lower() + name[1:]
 
 
 def power_command(action: str) -> list[str] | None:
@@ -78,7 +82,6 @@ class ExtrasMixin:
         self.second_sub = SecondSubtitle(self)
         self.second_sub_path = ""          # the second subtitle file for this video, or ""
         self._credits_done = None          # the file whose credits were skipped already
-        self._intro_toast = None           # the file whose intro skip was announced
         self._fitted_for = None            # the file the window was last sized to
         self._fs_back = None               # the window's place before full screen on another screen
         self._power_box = None
@@ -94,9 +97,8 @@ class ExtrasMixin:
         self.engine.media_changed.connect(self._extras_new_media)
         self.engine.vout_changed.connect(lambda _n: QTimer.singleShot(300, self._auto_fit_window), Qt.QueuedConnection)
 
-    def _extra_actions(self) -> dict:
-        def quiet(fn):
-            return lambda _a: (fn(), None)[1]
+    def _extra_actions(self, quiet) -> dict:
+        """The 1.9 actions for the window's action table (window_actions.py); quiet(fn) shows no message."""
         return {
             "sub_prev_line": lambda _a: self.sub_line("prev"),
             "sub_next_line": lambda _a: self.sub_line("next"),
@@ -112,7 +114,7 @@ class ExtrasMixin:
         }
 
     def say(self, msg):
-        """Show a message, if there is one."""
+        """Show a message, if there is one (a menu entry calling a method that returns why it can't)."""
         if msg:
             self.toast(msg)
 
@@ -136,7 +138,6 @@ class ExtrasMixin:
             return start_ms
         intro, _credits = self.store.show_skips(os.path.dirname(path))
         if intro and start_ms < intro:
-            self._intro_toast = path
             QTimer.singleShot(900, lambda: self.toast(f"Skipped the intro ({fmt_time(intro)})"))
             return intro
         return start_ms
@@ -240,7 +241,6 @@ class ExtrasMixin:
         cur = self.engine.current
         if not cur or is_url(cur):
             return []
-        from .util import find_subtitle_candidates
         files = [p for p in find_subtitle_candidates(cur) if os.path.isfile(p)]
         files += [p for p in self.engine.extra_subs if p not in files and not is_url(p) and os.path.isfile(p)]
         return files
@@ -343,28 +343,26 @@ class ExtrasMixin:
             self.library.refresh_library()
         return True
 
+    def _trash_and_say(self, path: str):
+        name = display_name(path)
+        self.toast(f"Moved {name} to the {trash_word()}" if self.trash_file(path)
+                   else f"Couldn't move {name} to the {trash_word()}")
+
     def trash_path(self, path: str):
         """From a menu: the file playing now is let go of first (Windows keeps open files locked)."""
         if path == self.engine.current:
             self.trash_current()
-            return
-        name = display_name(path)
-        self.toast(f"Moved {name} to the {trash_word()}" if self.trash_file(path)
-                   else f"Couldn't move {name} to the {trash_word()}")
+        else:
+            self._trash_and_say(path)
 
     def trash_current(self):
         e = self.engine
         path = e.current
         if not path or is_url(path) or e.is_disc():
             return f"Only files on this computer can go to the {trash_word()}"
-        name = display_name(path)
         if not self.play_next():
             self.close_media()
-
-        def later():
-            ok = self.trash_file(path)
-            self.toast(f"Moved {name} to the {trash_word()}" if ok else f"Couldn't move {name} to the {trash_word()}")
-        QTimer.singleShot(900, later)
+        QTimer.singleShot(900, lambda: self._trash_and_say(path))
         return None
 
     # ================================================================ clips and recording
@@ -379,7 +377,7 @@ class ExtrasMixin:
             return "A clip is still being saved"
         title = e.current_title or display_name(e.current)
         prefix = clip_prefix(clips_dir(), title, a, b)
-        if not self.clipper.start(e.current, prefix, a, b, kind="clip"):
+        if not self.clipper.start(e.current, prefix, a, b):
             return None
         return f"Saving {fmt_time(a)} – {fmt_time(b)} as a clip"
 
@@ -394,8 +392,7 @@ class ExtrasMixin:
         title = e.current_title or display_name(e.current)
         extra = list(e.url_options.get(e.current, ())) + [o for o in e.media_options(e.current)
                                                          if not o.startswith(":no-video")]
-        if not self.recorder.start(e.current, clip_prefix(clips_dir(), title, None, None), extra=extra,
-                                   kind="record"):
+        if not self.recorder.start(e.current, clip_prefix(clips_dir(), title, None, None), extra=extra):
             return None
         self.sidebar.refresh_record()
         return "Recording the stream to your Videos folder"
@@ -487,12 +484,11 @@ class ExtrasMixin:
         self._sleep_end_of_file = minutes == -1
         self._sleep_deadline = time.monotonic() + minutes * 60 if minutes and minutes > 0 else None
         self.engine.set_fade(1.0)
-        what = SLEEP_ACTIONS.get(self.store.setting("sleep_action"), "Pause").lower()
         if minutes == 0:
             self.sidebar.set_sleep_text("")
             self.toast("Sleep timer off")
         elif minutes == -1:
-            self.sidebar.set_sleep_text(f"At the end of this file: {what}")
+            self.sidebar.set_sleep_text(f"At the end of this file: {then_text(self.store.setting('sleep_action'))}")
             self.toast("Sleep at the end of this file")
         else:
             self.toast(f"Sleep in {minutes} min")
@@ -507,8 +503,7 @@ class ExtrasMixin:
             return
         if self.store.setting("sleep_fade") and left < FADE_S:
             self.engine.set_fade(left / FADE_S)
-        verb = {"pause": "Pausing", "quit": "Quitting", "sleep": "Sleeping",
-                "shutdown": "Shutting down"}.get(self.store.setting("sleep_action"), "Pausing")
+        verb = SLEEP_ACTIONS.get(self.store.setting("sleep_action"), SLEEP_ACTIONS["pause"])[1]
         self.sidebar.set_sleep_text(f"{verb} in {fmt_time(left * 1000)}")
 
     def sleep_timer_ended(self):
@@ -528,7 +523,7 @@ class ExtrasMixin:
     def _ask_power(self, action: str):
         """A box that counts down before the computer sleeps or shuts down; Cancel stops it."""
         word = "sleep" if action == "sleep" else "shut down"
-        box = QMessageBox(QMessageBox.Information, "Sleep timer", "", QMessageBox.Cancel, self)
+        box = QMessageBox(QMessageBox.NoIcon, "Sleep timer", "", QMessageBox.Cancel, self)
         box.setWindowModality(Qt.NonModal)
         left = [POWER_WAIT_S]
 
@@ -568,10 +563,7 @@ class ExtrasMixin:
         self.toast("The computer didn't let Pylon do that")
         return False
 
-    # ================================================================ ticks and the taskbar
-    def _extras_ui_tick(self):
-        self._second_tick()
-
+    # ================================================================ the taskbar
     def _extras_time_tick(self):
         self._skip_tick()
         if self.taskbar.ptr is not None:

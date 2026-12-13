@@ -10,7 +10,7 @@ import os
 from PySide6.QtCore import QPointF, Qt, QTimer, Signal
 from PySide6.QtGui import (QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPainterPathStroker, QPen,
                            QRegion)
-from PySide6.QtWidgets import (QDialog, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem,
+from PySide6.QtWidgets import (QDialog, QLabel, QLineEdit, QListWidget, QListWidgetItem,
                                QVBoxLayout)
 
 from .util import find_subtitle_candidates, fmt_time, is_url, match_subtitle, parse_subtitles
@@ -20,16 +20,24 @@ AGAIN_MS = 1500        # Previous line within this long of a line's start goes t
 LEAD_MS = 50           # land just after a line's start, so it's on screen
 
 
+def local_subtitles(engine) -> list[str]:
+    """The subtitle files on this computer that go with the video playing: the one next to it with the
+    same name (VLC loads that by itself), then the ones added or downloaded, the newest last."""
+    cur = engine.current
+    files = []
+    if cur and not is_url(cur):
+        found = match_subtitle(cur, find_subtitle_candidates(cur), "starts")
+        if found:
+            files.append(found)
+    files += [p for p in engine.extra_subs if p not in files and not is_url(p)]
+    return [p for p in files if os.path.isfile(p)]
+
+
 def subtitle_file(engine) -> str:
     """The subtitle file VLC is showing for this video: the last one added, else the one next to the
-    video with the same name (VLC loads that by itself)."""
-    subs = [p for p in engine.extra_subs if not is_url(p)]
-    if subs:
-        return subs[-1]
-    cur = engine.current
-    if cur and not is_url(cur):
-        return match_subtitle(cur, find_subtitle_candidates(cur), "starts") or ""
-    return ""
+    video with the same name."""
+    files = local_subtitles(engine)
+    return files[-1] if files else ""
 
 
 class CueCache:
@@ -180,15 +188,12 @@ class SubtitleLinesDialog(QDialog):
         self.resize(460, 560)
         self.cues = cues
         lay = QVBoxLayout(self)
-        top = QHBoxLayout()
         self.search = QLineEdit()
         self.search.setPlaceholderText("Find a word")
         self.search.textChanged.connect(self._filter)
-        top.addWidget(self.search, 1)
-        lay.addLayout(top)
+        lay.addWidget(self.search)
         self.list = QListWidget()
         self.list.setWordWrap(True)
-        self.list.setAlternatingRowColors(False)
         for a, _b, text in cues:
             flat = text.replace("\n", " ").replace("\\N", " ")
             item = QListWidgetItem(f"{fmt_time(a)}   {flat}")
@@ -197,7 +202,9 @@ class SubtitleLinesDialog(QDialog):
         self.list.itemActivated.connect(self._go)
         self.list.itemClicked.connect(self._go)
         lay.addWidget(self.list, 1)
-        self.note = QLabel("Click a line to go there. Alt+Left and Alt+Right step through the lines.")
+        st = win.store
+        keys = " and ".join(k for k in (st.shortcut("sub_prev_line"), st.shortcut("sub_next_line")) if k)
+        self.note = QLabel("Click a line to go there." + (f" {keys} step through the lines." if keys else ""))
         self.note.setWordWrap(True)
         lay.addWidget(self.note)
         self._follow = QTimer(self)

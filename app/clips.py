@@ -70,9 +70,6 @@ class Recorder(QObject):
         super().__init__(parent)
         self.instance = self.player = None
         self.prefix = ""
-        self.kind = ""              # "clip" or "record"
-        self.started = 0.0
-        self.span = 0               # a clip's length in ms, for its progress
         self._timer = QTimer(self)
         self._timer.setInterval(POLL_MS)
         self._timer.timeout.connect(self._poll)
@@ -81,7 +78,7 @@ class Recorder(QObject):
         return self.player is not None
 
     def start(self, target: str, prefix: str, a: int | None = None, b: int | None = None,
-              extra: list[str] | None = None, kind: str = "clip") -> bool:
+              extra: list[str] | None = None) -> bool:
         from . import engine
         vlc = engine.vlc
         if vlc is None or self.busy():
@@ -102,23 +99,9 @@ class Recorder(QObject):
             self._release()
             self.failed.emit(str(e) or "VLC couldn't save it")
             return False
-        self.prefix, self.kind, self.started = prefix, kind, time.monotonic()
-        self.span = (b - a) if a is not None and b is not None else 0
+        self.prefix = prefix
         self._timer.start()
         return True
-
-    def progress(self) -> float:
-        """How far a clip is, 0 to 1 (VLC copies faster than real time)."""
-        if not self.player or not self.span:
-            return 0.0
-        try:
-            pos = float(self.player.get_position())
-        except Exception:
-            return 0.0
-        return max(0.0, min(1.0, pos))
-
-    def elapsed(self) -> float:
-        return time.monotonic() - self.started if self.busy() else 0.0
 
     def stop(self):
         """Finish a recording now (the file is closed properly)."""

@@ -108,7 +108,7 @@ class ActionsMixin:
             "quit": quiet(self.close),
             "audio_only": lambda _a: self.set_audio_only(not self.store.setting("audio_only")),
             "read_aloud": lambda _a: self.set_read_aloud(not self.read_aloud.on()),
-            **self._extra_actions(),
+            **self._extra_actions(quiet),       # window_extras.py
         }
 
     def _act_play_pause(self, _a):

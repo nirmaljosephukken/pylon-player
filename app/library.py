@@ -19,8 +19,8 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QInputDia
 
 from . import theme
 from .icons import icon
-from .util import (trash_word, display_name, fmt_time, is_audio, is_disc, is_dvd_folder, is_media, is_url, list_media,
-                   merge_in_name_order, natural_key, norm, read_playlist, sort_key_by_name, write_m3u)
+from .util import (display_name, fmt_time, is_audio, is_disc, is_dvd_folder, is_media, is_url, list_media,
+                   merge_in_name_order, natural_key, norm, read_playlist, sort_key_by_name, trash_word, write_m3u)
 from .library_music import MusicMixin
 from .library_queue import QueueMixin
 from .music import folder_key
@@ -565,7 +565,7 @@ class LibraryPanel(MusicMixin, QueueMixin, QWidget):
                         lambda: [self.store.set_watched(f, not watched) for f in files])
             m.addAction(REVEAL_LABEL, lambda: reveal(path))
             if len(files) == 1:
-                m.addAction(f"Move the file to the {trash_word()}", lambda: win.trash_path(path))
+                m.addAction(icon("trash", theme.TEXT, 16), f"Move to the {trash_word()}", lambda: win.trash_path(path))
         m.addSeparator()
         m.addAction(icon("trash", theme.TEXT, 16),
                     "Remove from Recent" if len(paths) == 1 else f"Remove {len(paths)} from Recent",

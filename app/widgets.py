@@ -743,7 +743,6 @@ class Card(QWidget):
         fx.setOpacity(0.45)
         self.setGraphicsEffect(fx)
         self.setToolTip(f"{path}\nFolder not found. Right-click to remove it from the library.")
-        self.missing = True
 
     def add_corner_button(self, name: str, tip: str, callback):
         """A small round button in the top-right corner that shows while the mouse is over the card."""
