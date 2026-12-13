@@ -375,6 +375,48 @@ class AccuratePreviews(unittest.TestCase):
         m.cancel(wait=True)
         self.assertEqual(len(os.listdir(self.cache)), 4)
 
+    def test_a_cancelled_worker_never_mixes_up_the_cache(self):
+        """The file reopened while a cancelled worker is still taking its last picture: the new worker waits
+        for it, so the cache it leaves never points at another second's picture (third review pass)."""
+        import threading
+        gate, holding = threading.Event(), threading.Event()
+
+        class SlowFirst(FakeGrabber):
+            def capture(self, target, within=thumbs.ARRIVE_MS):
+                if self is FakeGrabber.made[0] and len(self.captured) == 10:
+                    holding.set()
+                    gate.wait(5)                    # a picture still on its way when the file is closed
+                    self.captured.append(target)
+                    img = QImage(self.w, self.h, QImage.Format_RGB32)
+                    img.fill(QColor(target // 1000 % 256, 0, 0))
+                    return img, target + 40
+                return super().capture(target, within)
+
+        with patch.object(thumbs, "FrameGrabber", SlowFirst):
+            a = ThumbnailMaker()
+            a.start(str(self.film), 60_000, (1920, 1080), True)
+            self.assertTrue(holding.wait(5))
+            a.cancel()                              # doesn't wait, as when the window opens another file
+            b = ThumbnailMaker()
+            b.start(str(self.film), 60_000, (1920, 1080), True)
+            time.sleep(0.3)
+            gate.set()
+            for _ in range(300):
+                if b.done() and not a.busy():
+                    break
+                time.sleep(0.02)
+            self.assertTrue(b.done(), b.progress())
+            b.cancel(wait=True)
+            a.cancel(wait=True)
+        c = ThumbnailMaker()
+        with patch.object(c, "_start_worker", lambda *a: None):
+            c.start(str(self.film), 60_000, (1920, 1080), True)
+        self.assertTrue(c.done(), c.progress())
+        for sec in range(60):
+            img, t = c.preview_at(sec * 1000)
+            self.assertEqual(t, sec * 1000 + 40)
+            self.assertEqual(QColor(img.pixel(5, 5)).red() // 4, sec // 4, sec)
+
     def test_prune(self):
         for n in ("old.jpg", "old.json"):                   # 1.8.2 contact sheets
             (self.cache / n).write_bytes(b"x")

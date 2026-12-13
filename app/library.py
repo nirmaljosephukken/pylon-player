@@ -564,7 +564,7 @@ class LibraryPanel(MusicMixin, QueueMixin, QWidget):
             m.addAction("Mark as unwatched" if watched else "Mark as watched",
                         lambda: [self.store.set_watched(f, not watched) for f in files])
             m.addAction(REVEAL_LABEL, lambda: reveal(path))
-            if len(files) == 1:
+            if len(files) == 1 and os.path.isfile(path):         # not a DVD folder
                 m.addAction(icon("trash", theme.TEXT, 16), f"Move to the {trash_word()}", lambda: win.trash_path(path))
         m.addSeparator()
         m.addAction(icon("trash", theme.TEXT, 16),

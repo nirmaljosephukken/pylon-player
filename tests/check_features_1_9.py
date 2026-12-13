@@ -461,6 +461,7 @@ class WindowFeatures(unittest.TestCase):
         # the second file at the top
         self.assertIsNone(w.toggle_second_subs())
         self.assertEqual(w.second_sub_path, str(self.ja))
+        self.assertEqual(w.sidebar.second_combo.currentData(), str(self.ja))   # the panel shows it too
         w.show()
         w.stage.setCurrentIndex(1)
         wait(100)
@@ -473,6 +474,7 @@ class WindowFeatures(unittest.TestCase):
         self.assertFalse(w.second_sub.isVisible())
         w.toggle_second_subs()
         self.assertEqual(w.second_sub_path, "")
+        self.assertEqual(w.sidebar.second_combo.currentData(), "")
         # the line list follows the file: one list at a time, closed when another file starts
         w.show_sub_lines()
         w.show_sub_lines()
@@ -545,6 +547,12 @@ class WindowFeatures(unittest.TestCase):
         self.assertEqual(trashed[-1], str(self.film))
         e.current = "https://x.test/live"
         self.assertIn("Only files", w.trash_current())
+        # a folder (a DVD folder in Recent) is never moved
+        folder = self.dir / "DVD"
+        folder.mkdir()
+        with patch.object(window_extras.QFile, "moveToTrash", lambda p: (trashed.append(p), True)[1]):
+            self.assertFalse(w.trash_file(str(folder)))
+        self.assertNotEqual(trashed[-1], str(folder))
 
     def test_clip_and_record_messages(self):
         w, e = self.win, self.win.engine
@@ -641,6 +649,14 @@ class WindowFeatures(unittest.TestCase):
         i = w.sidebar.sleep_action.findData("pause")
         w.sidebar.sleep_action.activated.emit(i)
         self.assertEqual(w.store.setting("sleep_action"), "pause")
+        # "at the end of this file" says the ending picked now, also when it's changed afterwards
+        w.set_sleep_timer(-1)
+        self.assertEqual(w.sidebar.sleep_label.text(), "At the end of this file: pause")
+        w.sidebar.sleep_action.activated.emit(w.sidebar.sleep_action.findData("quit"))
+        self.assertEqual(w.sidebar.sleep_label.text(), "At the end of this file: quit Pylon")
+        w.set_sleep_timer(0)
+        w.sidebar.sleep_action.activated.emit(w.sidebar.sleep_action.findData("pause"))
+        self.assertEqual(w.sidebar.sleep_label.text(), "")
 
     def test_panel_parts_and_menus(self):
         w, e = self.win, self.win.engine

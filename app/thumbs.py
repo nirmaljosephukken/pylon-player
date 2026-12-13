@@ -95,6 +95,18 @@ def prune_previews(folder: str, keep_files: int = CACHE_FILES, keep_bytes: int =
     prune_cache(folder, ".pv", keep_files, (".pv.json",), keep_bytes)
 
 
+# One writer per cache file. A worker that was cancelled finishes its frame and writes its index after the
+# window has moved on, so a new worker for the same file (reopened, or the setting turned off and on again
+# within a few seconds) waits for it before it reads where the file ends or starts it afresh.
+_WRITERS: dict[str, threading.Lock] = {}
+_WRITERS_GUARD = threading.Lock()
+
+
+def _writer_lock(blob_path: str) -> threading.Lock:
+    with _WRITERS_GUARD:
+        return _WRITERS.setdefault(blob_path, threading.Lock())
+
+
 def _cache_dir() -> str:
     return cache_dir("thumbs")
 
@@ -279,6 +291,7 @@ class ThumbnailMaker(QObject, BackgroundJob):
         grabber = FrameGrabber(path, w, h, stop)
         blob_path, meta = self._cache_paths(path)
         entries, blob, offset = [], None, 0
+        locked = None
         try:
             if not grabber.open():
                 return
@@ -303,6 +316,11 @@ class ThumbnailMaker(QObject, BackgroundJob):
                     have = dict(self.frames) if resume else {}
                 todo = self._order(have)
                 if todo:
+                    writer = _writer_lock(blob_path)
+                    while not writer.acquire(timeout=0.1):
+                        if stop.is_set():
+                            return
+                    locked = writer
                     if resume:          # carry on: the blob keeps what's there, the index is written anew
                         offset = os.path.getsize(blob_path)
                         try:
@@ -313,6 +331,10 @@ class ThumbnailMaker(QObject, BackgroundJob):
                         blob = open(blob_path, "ab")
                     else:
                         prune_previews(_cache_dir())
+                        try:
+                            os.remove(meta)     # an index from before would point into the new file
+                        except OSError:
+                            pass
                         blob = open(blob_path, "wb")
             new = 0
             for i in todo:
@@ -340,6 +362,9 @@ class ThumbnailMaker(QObject, BackgroundJob):
                 blob = None
                 if entries:
                     self._write_index(meta, entries, (w, h), step)
+            if locked is not None:
+                locked.release()
+                locked = None
             # The previews are made: stay ready for resting hovers, paused, until the file changes
             idle = time.time()
             while not stop.is_set() and time.time() - idle < 600:
@@ -358,6 +383,8 @@ class ThumbnailMaker(QObject, BackgroundJob):
                         self._write_index(meta, entries, (w, h), step)
                 except OSError:
                     pass
+            if locked is not None:
+                locked.release()
             grabber.close()
 
 

@@ -339,13 +339,16 @@ class SidebarExtrasMixin:
         self.sleep_action.setCurrentIndex(max(0, i))
         self.sleep_action.setToolTip("What happens when the timer ends. Sleep and shut down wait 30 seconds, "
                                      "so you can cancel.")
-        self.sleep_action.activated.connect(
-            lambda i: self.store.set_setting("sleep_action", self.sleep_action.itemData(i)))
+        self.sleep_action.activated.connect(self._sleep_action_picked)
         lay.addWidget(self.sleep_action)
         self.sleep_fade = QCheckBox("Turn the sound down over the last minute")
         self.sleep_fade.setChecked(bool(self.store.setting("sleep_fade")))
         self.sleep_fade.toggled.connect(lambda on: self.store.set_setting("sleep_fade", bool(on)))
         lay.addWidget(self.sleep_fade)
+
+    def _sleep_action_picked(self, i):
+        self.store.set_setting("sleep_action", self.sleep_action.itemData(i))
+        self.win._show_sleep_end_of_file()          # "At the end of this file: ..." says the new ending
 
     def set_sleep_text(self, text):
         self.sleep_label.setText(text)

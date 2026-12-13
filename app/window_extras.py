@@ -257,6 +257,7 @@ class ExtrasMixin:
 
     def set_second_subs(self, path: str):
         self.second_sub_path = path or ""
+        self.sidebar.refresh_sub_lines()        # the panel's box says it too, when picked in the menu or by key
         if not path:
             self.second_sub.hide()
             self.toast("Second subtitles off")
@@ -333,7 +334,7 @@ class ExtrasMixin:
     # ================================================================ Recycle Bin
     def trash_file(self, path: str) -> bool:
         """Move a file to the Recycle Bin (or Trash), so it can be brought back."""
-        if not path or is_url(path) or not os.path.exists(path):
+        if not path or is_url(path) or not os.path.isfile(path):     # a file, never a folder (a DVD folder)
             return False
         try:
             done = QFile.moveToTrash(path)
@@ -494,14 +495,19 @@ class ExtrasMixin:
         self._sleep_end_of_file = minutes == -1
         self._sleep_deadline = time.monotonic() + minutes * 60 if minutes and minutes > 0 else None
         self.engine.set_fade(1.0)
+        self._show_sleep_end_of_file()
         if minutes == 0:
             self.sidebar.set_sleep_text("")
             self.toast("Sleep timer off")
         elif minutes == -1:
-            self.sidebar.set_sleep_text(f"At the end of this file: {then_text(self.store.setting('sleep_action'))}")
             self.toast("Sleep at the end of this file")
         else:
             self.toast(f"Sleep in {minutes} min")
+
+    def _show_sleep_end_of_file(self):
+        """The panel's line for "at the end of this file", with the ending picked now (it can be changed)."""
+        if self._sleep_end_of_file:
+            self.sidebar.set_sleep_text(f"At the end of this file: {then_text(self.store.setting('sleep_action'))}")
 
     def _sleep_tick(self, now: float):
         left = self._sleep_deadline - now
