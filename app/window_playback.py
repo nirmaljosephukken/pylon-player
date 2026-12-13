@@ -10,10 +10,10 @@ from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from . import APP_NAME
 from .dialogs import StreamDialog, SubtitleDialog
-from .engine import AUTO_CROP, MAX_SHARPEN, PICTURE_DEFAULTS
+from .engine import MAX_SHARPEN, PICTURE_DEFAULTS
 from .library_widgets import media_filter
 from .stage import PAGE_AUDIO, PAGE_HOME, PAGE_VIDEO
-from .store import ratio_label, resume_point
+from .store import ratio_label, resume_point, split_crop
 from .updates import fetch_text
 from .util import (PLAYLIST_EXTS, parse_command_line, SUB_EXTS, display_name, find_subtitle_candidates, fmt_time, is_audio, is_disc,
                    is_dvd_folder, is_media, is_url, list_media, match_subtitle, natural_key, norm, parse_m3u,
@@ -44,6 +44,19 @@ class StreamProbe(QObject):
     def _deliver(self, token, url, name, channels):
         if token == self._token:              # only the latest request counts
             self.finished.emit(url, name, channels)
+
+
+def crop_message(shape: str, borders) -> str:
+    """What the toast says once the auto crop has looked for black bars (borders None: it couldn't tell),
+    for Auto (shape "") or a crop chain (a ratio or Fill after the bars, #100)."""
+    if not shape:
+        if borders is None:
+            return "Crop: Auto couldn't tell, the pictures were too dark"
+        return "Crop: Auto cut off the black bars" if any(borders) else "Crop: Auto found no black bars"
+    then = f", cropped to {ratio_label(shape)}"
+    if borders is None:
+        return f"Crop: couldn't find black bars, the pictures were too dark{then}"
+    return f"Crop: cut off the black bars{then}" if any(borders) else f"Crop: no black bars found{then}"
 
 
 class PlaybackMixin:
@@ -458,6 +471,8 @@ class PlaybackMixin:
         self._overlay_geo = None
         self._trim = None
         self._trim_started = self._trim_ended = False
+        if not disc:
+            start_ms = self.skip_start(path, start_ms)      # the folder's intro, if it has one
         e.open(path, start_ms=start_ms, subs=subs, title=title)
         if self._wants_trim(path):
             self.start_waveform()        # early, so the silence before the music can still be skipped (#86)
@@ -647,66 +662,76 @@ class PlaybackMixin:
         if e.length() <= 0 and tries < 5:      # length not known yet
             QTimer.singleShot(1000, lambda: self.start_previews(tries + 1))
             return
-        self.thumbs.start(e.current, e.length(), e.video_size())
+        self.thumbs.start(e.current, e.length(), e.video_size(), bool(self.store.setting("accurate_previews")))
+
+    def restart_previews(self):
+        """The preview settings changed: make the open file's previews again the new way."""
+        self.thumbs.cancel()
+        self.start_previews()
 
     def _seek_hover(self, ms, x):
         seek = self.bottom.seek
         g = seek.mapToGlobal(QPoint(int(x), 0))
         img = None
+        note = ""
         self._hover_at = (ms, x)
         if self.store.setting("seek_previews") and self.thumbs.path == self.engine.current:
             img, captured_ms = self.thumbs.preview_at(ms)
             if captured_ms is not None:
                 ms = captured_ms
+            elif self.thumbs.accurate and not self.thumbs.done():
+                # Accurate previews only (#100): no picture until the one for this spot is made
+                note = f"Previews {int(self.thumbs.progress() * 100)}%"
             self._hover_rest.start()        # the pointer resting here asks for this exact frame
         left = self.mapToGlobal(QPoint(0, 0)).x()
         line_top = g.y() + seek.height() - 10     # the visible bar sits at the bottom of the widget
-        self.seek_preview.show_at(g.x(), line_top - 5, ms, img, left + 8, left + self.width() - 8)
+        self.seek_preview.show_at(g.x(), line_top - 5, ms, img, left + 8, left + self.width() - 8, note)
 
     # ---------------------------------------------------------------- auto crop (#100)
     def choose_crop(self, value: str) -> str:
-        """A crop picked in the settings panel or with the Next crop key; returns what the toast says."""
+        """A crop picked in the settings panel or with the Next crop key; returns what the toast says.
+        Auto, and a ratio or Fill after "Cut off black bars first", look through the file for black bars
+        that are part of the picture (#100); the rest are cut straight away."""
         e = self.engine
         e.set_crop(value)
-        if value != AUTO_CROP:
+        self.sidebar.select_crop(value)
+        bars, shape = split_crop(value)
+        if not bars:
             self.borders.cancel()
             return f"Crop: {ratio_label(value) or 'None'}"
         if e.auto_borders is not None:          # already looked at this file
             self._announce_crop = False
-            return "Crop: Auto cut off the black bars" if any(e.auto_borders) else "Crop: Auto found no black bars"
+            return crop_message(shape, e.auto_borders)
         self._announce_crop = True
-        return self.start_auto_crop() or "Crop: Auto, looking for black bars"
+        return self.start_auto_crop() or (f"Crop: looking for black bars, then {ratio_label(shape)}" if shape
+                                          else "Crop: Auto, looking for black bars")
 
     def start_auto_crop(self, tries=0) -> str:
-        """With the Auto crop on, look for black bars in the file playing. Returns why it can't, or ""."""
+        """With a crop that cuts off black bars on, look for them in the file playing. Returns why it can't, or ""."""
         e = self.engine
-        if e.live["crop"] != AUTO_CROP or not e.current:
+        if not split_crop(e.live["crop"])[0] or not e.current:
             return ""
         if is_url(e.current) or is_disc(e.current):
-            return "Crop: Auto works on files on this computer"
+            return "Crop: finding black bars works on files on this computer"
         if e.auto_borders is not None or (self.borders.path == e.current and self.borders.busy()):
             return ""
         if (e.length() <= 0 or not all(e.video_size())) and tries < 5:      # not known yet
             QTimer.singleShot(1000, lambda: self.start_auto_crop(tries + 1))
             return ""
         if not self.borders.start(e.current, e.length(), e.video_size()):
-            return "Crop: Auto couldn't read this file"
+            return "Crop: couldn't read this file to find black bars"
         return ""
 
     def _auto_crop_found(self, path, borders):
         e = self.engine
-        if path != e.current or e.live["crop"] != AUTO_CROP:
+        bars, shape = split_crop(e.live["crop"])
+        if path != e.current or not bars:
             return
         e.set_auto_borders(borders or (0, 0, 0, 0))
         if not self._announce_crop:
             return
         self._announce_crop = False
-        if borders is None:
-            self.toast("Crop: Auto couldn't tell, the pictures were too dark")
-        elif not any(borders):
-            self.toast("Crop: Auto found no black bars")
-        else:
-            self.toast("Crop: Auto cut off the black bars")
+        self.toast(crop_message(shape, borders))
 
     def _hover_rested(self):
         """The pointer stayed on the seek bar: grab the frame there unless a preview is close already."""
@@ -761,8 +786,8 @@ class PlaybackMixin:
         if self._sleep_end_of_file:
             self._sleep_end_of_file = False
             self.sidebar.sleep.select(0)
-            self.sidebar.sleep_label.setText("")
-            self.toast("Sleep timer: stopped at the end of the file")
+            self.sidebar.set_sleep_text("")
+            self.sleep_timer_ended()
             return
         if self.queue_mode == "loop" and e.current:
             if self.qindex >= 0:
@@ -808,15 +833,8 @@ class PlaybackMixin:
             self._last_saved = now
             self._save_position()
         if self._sleep_deadline:
-            left = self._sleep_deadline - now
-            if left <= 0:
-                self._sleep_deadline = None
-                e.pause()
-                self.sidebar.sleep.select(0)
-                self.sidebar.sleep_label.setText("")
-                self.toast("Sleep timer: paused")
-            else:
-                self.sidebar.sleep_label.setText(f"Pausing in {fmt_time(left * 1000)}")
+            self._sleep_tick(now)
+        self._extras_time_tick()
 
     # ================================================================ subtitles
     def open_subtitle_dialog(self, scope=None, folder=None):

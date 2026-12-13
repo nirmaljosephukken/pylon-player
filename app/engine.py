@@ -16,7 +16,7 @@ from PySide6.QtCore import QObject, Qt, QTimer, Signal
 
 from .night import Leveller, scaled_volume
 from .paths import APP_ROOT, log_dir, rotate
-from .store import MAX_VOLUMES, NETWORK_BUFFERS, START_VOLUMES, STREAM_HEIGHTS, saved_setting
+from .store import FILL_CROP, MAX_VOLUMES, NETWORK_BUFFERS, START_VOLUMES, STREAM_HEIGHTS, saved_setting, split_crop
 from .util import disc_mrl, is_disc, is_url, split_vlc_options
 
 
@@ -282,7 +282,28 @@ def _dec(b) -> str:
     return str(b)
 
 
+def _full_chapters(player) -> list[tuple[str, int]]:
+    """[(name, start_ms)] of the playing title's chapters, from libVLC. python-vlc's own
+    get_full_chapter_descriptions never frees the list libVLC hands back, which leaks memory once it's
+    asked several times a second (the Skip intro button), so this frees it."""
+    kind = ctypes.POINTER(vlc.ChapterDescription)
+    pp = kind()
+    n = vlc.libvlc_media_player_get_full_chapter_descriptions(player, -1, ctypes.byref(pp))
+    if n <= 0:
+        return []
+    arr = ctypes.cast(pp, ctypes.POINTER(kind))
+    try:
+        return [(_dec(arr[i].contents.name), int(arr[i].contents.time_offset)) for i in range(n)]
+    finally:
+        vlc.libvlc_chapter_descriptions_release(arr, n)
+
+
 MAX_SHARPEN = 1.5  # strongest sharpening the slider offers (#36)
+MAX_PITCH = 12     # semitones up or down the Pitch slider offers
+# Sound channels: libVLC's own stereo modes (set live), or VLC's mono mixer (an audio filter, so a new player)
+CHANNELS = {"": ("Normal", 1), "swap": ("Swap left and right", 2), "left": ("Left only", 3),
+            "right": ("Right only", 4), "mono": ("Mono", 1)}
+REPLAY_GAIN = {"": "Off", "track": "Each song", "album": "Each album"}
 CUSTOM_EQ = -2     # live["eq"] value for the user's own 10-band curve (#38)
 EQ_RANGE = 20.0    # VLC's equalizer works in -20..+20 dB
 MAX_ZOOM = 8.0         # interactive zoom limit (#39)
@@ -291,7 +312,6 @@ AUDIO_WARMUP = 0.6     # seconds to wait before the first volume change on Linux
 PICTURE_DEFAULTS = {"aspect": "", "crop": "", "zoom": 0.0, "adjust": None}
 ADAPTIVE_LIVE_DELAY_MS = 15000   # VLC 3's own HLS/DASH buffers (adaptive-livedelay, adaptive-maxbuffer)
 ADAPTIVE_MAX_BUFFER_MS = 30000
-AUTO_CROP = "auto"      # the crop choice that cuts off black bars found in the picture itself (#100)
 START_VOLUME_CAP = 100  # Windows: highest volume an audio output may start at, or it can stay silent (#82)
 BOOST_DELAY_MS = 500   # Windows: wait this long after playback starts before going above 100% (#82)
 
@@ -318,6 +338,7 @@ class Engine(QObject):
     length_changed = Signal(int)
     media_changed = Signal(str)
     tracks_changed = Signal()
+    subtitle_added = Signal()           # a subtitle file was added to what's playing (read aloud, #103)
     vout_changed = Signal(int)
     wake_picture = Signal()           # Windows: give VLC's video area a nudge so the picture shows (#82)
     picture_changed = Signal()          # the picture's shape may have changed (aspect, crop, new video)
@@ -345,7 +366,10 @@ class Engine(QObject):
             self.sub_style.update(saved_style)      # before the first build, so VLC starts once (H8)
         self.rotate, self.flip_h, self.flip_v = 0, False, False     # rotate and flip (#83)
         self.auto_borders = None       # (l, t, r, b) black bars the auto crop found in this file (#100)
+        self.area = None               # the video page's shape (w, h), for the Fill window crop (#100)
         self.sharpen = 0.0             # 0 = off, else VLC sharpen strength (sigma, up to 1.5)
+        self.pitch = 0                 # semitones up or down, at any speed
+        self.fade = 1.0                # share of the volume to play at, while the sleep timer fades out
         self.live = {"rate": 1.0, "sub_delay": 0, "audio_delay": 0, "eq": -1, "eq_custom": None,
                      "deinterlace": "", **PICTURE_DEFAULTS}
         self._cb = []
@@ -437,6 +461,7 @@ class Engine(QObject):
         if st["margin"]:
             args.append(f"--sub-margin={int(st['margin'])}")
         args += VISUALIZERS.get(self.store.setting("visualizer"), VISUALIZERS[""])[1]
+        args += self._audio_args()
         filters = []
         if self.transform:
             filters.append("transform")
@@ -444,6 +469,10 @@ class Engine(QObject):
         if self.sharpen > 0:
             filters.append("sharpen")
             args.append(f"--sharpen-sigma={min(MAX_SHARPEN, float(self.sharpen)):.2f}")
+        if self.store.setting("deband"):         # smooths the steps in gradients of old or squeezed video
+            filters.append("gradfun")
+        if self.store.setting("denoise"):        # VLC's high-quality 3D noise reduction
+            filters.append("hqdn3d")
         if filters:
             args.append("--video-filter=" + ":".join(filters))
         extra = os.environ.get("PYLON_VLC_ARGS", "").split()
@@ -456,6 +485,65 @@ class Engine(QObject):
             rotate(os.path.join(logs, "vlc.log"), 2_000_000)
             args += ["--file-logging", f"--logfile={os.path.join(logs, 'vlc.log')}", "--log-verbose=1"]
         return args
+
+    def _audio_args(self) -> list[str]:
+        """VLC's options for the sound: mono, headphone surround, pitch and ReplayGain."""
+        args, filters = [], []
+        if self.store.setting("channels") == "mono":
+            filters.append("mono")
+        if self.store.setting("headphone_surround"):
+            filters.append("headphone")          # surround sound placed around you in headphones
+        if self.pitch:
+            filters.append("scaletempo_pitch")
+            args.append(f"--pitch-shift={max(-MAX_PITCH, min(MAX_PITCH, int(self.pitch)))}")
+        if filters:
+            args.append("--audio-filter=" + ":".join(filters))
+        gain = self.store.setting("replay_gain")
+        if gain in REPLAY_GAIN and gain:
+            args.append(f"--audio-replay-gain-mode={gain}")
+        return args
+
+    def set_channels(self, mode: str) -> bool:
+        """Swap, left only, right only take effect straight away; mono needs a new player. True when the
+        player was restarted."""
+        mode = mode if mode in CHANNELS else ""
+        before = self.store.setting("channels") or ""
+        self.store.set_setting("channels", mode)
+        if (mode == "mono") != (before == "mono"):
+            return self._restart_for_option()
+        self._apply_channels()
+        return False
+
+    def _apply_channels(self):
+        if not self.ok:
+            return
+        mode = self.store.setting("channels") or ""
+        try:
+            self.player.audio_set_channel(CHANNELS.get(mode, CHANNELS[""])[1])
+        except Exception:
+            pass
+
+    def set_option_restart(self, key: str, value) -> bool:
+        """Change a setting VLC reads when it starts (headphone surround, ReplayGain, deband, noise
+        reduction): what's playing continues from the same spot in a new player. True when restarted."""
+        if self.store.setting(key) == value:
+            return False
+        self.store.set_setting(key, value)
+        return self._restart_for_option()
+
+    def set_pitch(self, semitones: int) -> bool:
+        semitones = max(-MAX_PITCH, min(MAX_PITCH, int(semitones)))
+        if semitones == self.pitch:
+            return False
+        self.pitch = semitones
+        return self._restart_for_option()
+
+    def _restart_for_option(self) -> bool:
+        if self.ok and self.current:
+            self.rebuild()
+            return True
+        self._args_stale = True
+        return False
 
     def _build(self):
         self.extra_args_failed = False
@@ -628,6 +716,7 @@ class Engine(QObject):
             self.player.video_set_subtitle_file(path)
         if path not in self.extra_subs:
             self.extra_subs.append(path)
+        self.subtitle_added.emit()
 
     def rebuild(self):
         """Recreate the VLC instance (needed for subtitle font and rotate changes),
@@ -814,6 +903,9 @@ class Engine(QObject):
         self._apply_crop()
         self.player.video_set_deinterlace(L["deinterlace"] or None)
         self.set_adjust(L["adjust"])        # None switches off colours left from the last file
+        self._apply_channels()
+        if (self.store.setting("channels") or "") not in ("", "mono"):
+            QTimer.singleShot(600, self._apply_channels)     # the sound output may still be starting
 
     # ------------------------------------------------------------------ transport
     def play(self):
@@ -969,6 +1061,9 @@ class Engine(QObject):
                 self._user_volume = v
                 play = min(scaled_volume(v, self.leveller.gain_db, cubic=sys.platform == "win32"),
                            max(v, self.max_volume()))
+            if self.fade < 1.0:                   # the sleep timer is turning the sound down
+                self._user_volume = v
+                play = round(play * self.fade)
             if self._boost_held and play > START_VOLUME_CAP:
                 self._boost_later, play = v, START_VOLUME_CAP     # the volume you set, applied once started
             self.player.audio_set_volume(play)
@@ -1016,6 +1111,16 @@ class Engine(QObject):
     def max_volume(self) -> int:
         m = self.store.setting("max_volume")
         return m if m in MAX_VOLUMES else 125
+
+    def set_fade(self, factor: float):
+        """Play at this share of the volume you set (the sleep timer's fade out); 1.0 = as set. The volume
+        you set, and the one saved, don't change."""
+        factor = max(0.0, min(1.0, float(factor)))
+        if abs(factor - self.fade) < 0.01 and (factor < 1.0 or self.fade == 1.0):
+            return
+        self.fade = factor
+        if self.ok and "volume" not in self._audio_pending:
+            self._queue_audio(volume=self.volume())
 
     def set_volume(self, v: int):
         v = max(0, min(self.max_volume(), int(v)))
@@ -1257,27 +1362,38 @@ class Engine(QObject):
 
     def _crop_borders(self, vw: int, vh: int, sar: Fraction):
         """(left, top, right, bottom) in video pixels for the crop or interactive zoom, (0, 0, 0, 0) for
-        none, or None for a crop Pylon can't work out. A ratio is cut the way VLC does (VoutDisplayCropRatio)."""
+        none, or None for a crop Pylon can't work out. A ratio is cut the way VLC does (VoutDisplayCropRatio).
+        A chained crop (#100) first takes off the black bars the auto crop found, then cuts what's left of
+        the picture to the ratio, or to the window's shape for Fill window, centred."""
         if self.izoom:
             return self._zoom_borders(vw, vh)
-        c = self.live["crop"]
-        if c == AUTO_CROP:
-            return tuple(self.auto_borders or (0, 0, 0, 0))
-        if not c:
-            return 0, 0, 0, 0
-        try:
-            num, den = (int(x) for x in c.split(":"))
-        except ValueError:
+        bars, shape = split_crop(self.live["crop"])
+        left, top, right, bottom = (self.auto_borders or (0, 0, 0, 0)) if bars else (0, 0, 0, 0)
+        if not shape:
+            return left, top, right, bottom
+        if shape == FILL_CROP:
+            if not self.area or not all(self.area):
+                return left, top, right, bottom         # the window's size isn't known yet
+            aw, ah = self.area
+            ratio = Fraction(ah, aw) if self._turned() else Fraction(aw, ah)   # VLC turns after cropping
+        else:
+            try:
+                num, den = (int(x) for x in shape.split(":"))
+            except ValueError:
+                return None
+            if num <= 0 or den <= 0:
+                return None
+            ratio = Fraction(num, den)
+        iw, ih = vw - left - right, vh - top - bottom
+        if iw <= 0 or ih <= 0:
             return None
-        if num <= 0 or den <= 0:
-            return None
-        scaled_w = vh * num * sar.denominator // den // sar.numerator
-        scaled_h = vw * den * sar.numerator // num // sar.denominator
-        if scaled_w < vw:
-            left = (vw - scaled_w) // 2
-            return left, 0, vw - left - scaled_w, 0
-        top = (vh - scaled_h) // 2
-        return 0, top, 0, max(0, vh - top - scaled_h)
+        scaled_w = int(ih * ratio / sar)
+        scaled_h = int(iw * sar / ratio)
+        if scaled_w < iw:
+            cut = (iw - scaled_w) // 2
+            return left + cut, top, right + iw - cut - scaled_w, bottom
+        cut = (ih - scaled_h) // 2
+        return left, top + cut, right, bottom + max(0, ih - cut - scaled_h)
 
     def picture_shape(self):
         """How the picture will look, for sizing the video area to it: {"aspect": width / height as shown,
@@ -1348,17 +1464,37 @@ class Engine(QObject):
             self.player.video_set_scale(self.live["zoom"])
 
     def _crop_geometry(self):
-        """The crop for VLC: a ratio such as "4:3", the auto crop's bars as "left+top+right+bottom", or None."""
+        """The crop for VLC: a ratio such as "4:3" (VLC cuts it itself, as it always did), or for the auto
+        crop, Fill window and chained crops the edges Pylon worked out as "left+top+right+bottom" (#100)."""
         c = self.live["crop"]
-        if c == AUTO_CROP:
+        bars, shape = split_crop(c)
+        if not bars and shape != FILL_CROP:
+            return c or None
+        if not shape:
             b = self.auto_borders
             return "+".join(map(str, b)) if b and any(b) else None
-        return c or None
+        vw, vh = self.video_size()
+        if not vw or not vh:
+            return None
+        b = self._crop_borders(vw, vh, self._source_sar(vw, vh))
+        return "+".join(map(str, b)) if b and any(b) else None
+
+    def set_area(self, w: int, h: int):
+        """The video page's size, for Fill window (#100): the crop follows the window's shape."""
+        area = (int(w), int(h)) if w > 0 and h > 0 else None
+        if area == self.area:
+            return
+        old, self.area = self.area, area
+        if self.ok and split_crop(self.live["crop"])[1] == FILL_CROP and not self.izoom:
+            if old and area and abs(Fraction(*old) - Fraction(*area)) < Fraction(1, 500):
+                return                              # same shape, so the same crop
+            self._apply_crop()
+            self.picture_changed.emit()
 
     def set_auto_borders(self, borders):
         """What the auto crop found in the file playing: (l, t, r, b) in video pixels (#100)."""
         self.auto_borders = tuple(borders) if borders else None
-        if self.ok and self.live["crop"] == AUTO_CROP:
+        if self.ok and split_crop(self.live["crop"])[0]:
             self._apply_crop()
             self.picture_changed.emit()
 
@@ -1456,9 +1592,12 @@ class Engine(QObject):
             return []
         out = []
         try:
-            descs = self.player.get_full_chapter_descriptions(-1)
-            for i, d in enumerate(descs or []):
-                out.append((i, _dec(d.name) or f"Chapter {i + 1}", int(d.time_offset)))
+            if vlc is not None and isinstance(self.player, vlc.MediaPlayer):
+                found = _full_chapters(self.player)
+            else:
+                found = [(_dec(d.name), int(d.time_offset)) for d in self.player.get_full_chapter_descriptions(-1) or []]
+            for i, (name, start) in enumerate(found):
+                out.append((i, name or f"Chapter {i + 1}", start))
         except Exception:
             try:
                 for cid, name in self.player.video_get_chapter_description(-1) or []:

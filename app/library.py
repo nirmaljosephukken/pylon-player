@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QInputDia
 from . import theme
 from .icons import icon
 from .util import (display_name, fmt_time, is_audio, is_disc, is_dvd_folder, is_media, is_url, list_media,
-                   merge_in_name_order, natural_key, norm, read_playlist, sort_key_by_name, write_m3u)
+                   merge_in_name_order, natural_key, norm, read_playlist, sort_key_by_name, trash_word, write_m3u)
 from .library_music import MusicMixin
 from .library_queue import QueueMixin
 from .music import folder_key
@@ -430,6 +430,10 @@ class LibraryPanel(MusicMixin, QueueMixin, QWidget):
             m.addAction(icon("subtitles", theme.TEXT, 16), "Add subtitles for this folder…",
                         lambda: self.win.open_subtitle_dialog(scope="folder", folder=os.path.dirname(path)))
             m.addAction(REVEAL_LABEL, lambda: reveal(path))
+            if len(files) == 1:
+                m.addSeparator()            # away from the everyday entries: it removes the file
+                m.addAction(icon("trash", theme.TEXT, 16), f"Move to the {trash_word()}",
+                            lambda: self.win.trash_path(path))
         else:
             m.addAction(icon("disc" if is_dvd_folder(path) else "play", theme.TEXT, 16),
                         "Play DVD" if is_dvd_folder(path) else "Play folder", lambda: self.win.play_folder(path))
@@ -565,6 +569,9 @@ class LibraryPanel(MusicMixin, QueueMixin, QWidget):
         m.addAction(icon("trash", theme.TEXT, 16),
                     "Remove from Recent" if len(paths) == 1 else f"Remove {len(paths)} from Recent",
                     lambda: self.remove_recent(paths))
+        if not is_url(path) and len([p for p in paths if not is_url(p)]) == 1 and os.path.isfile(path):
+            m.addSeparator()                # last, on its own: it removes the file, not just the entry
+            m.addAction(icon("trash", theme.TEXT, 16), f"Move to the {trash_word()}", lambda: win.trash_path(path))
         m.exec(self.recent_list.mapToGlobal(pos))
 
     def remove_recent(self, paths):

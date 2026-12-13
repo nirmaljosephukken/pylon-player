@@ -8,6 +8,13 @@ file, so reopening a file shows previews instantly.
 libVLC 3 has no thumbnail API, which is why this uses its own player. It only
 runs for local video files, and never touches the main player.
 
+Accurate previews only (1.9.0, #100): an opt-in mode that makes a preview for every second of the video
+(at most 3,600, so one every 2 s for a two-hour film) before relying on any, and only shows a preview
+taken within a fraction of a second of where the pointer is. Until the preview for a spot exists, the
+time is shown with how far along the previews are. Previews are kept as small JPEGs, in memory and in an
+append-only cache file, so a long film's thousands of frames don't fill the memory, and a file closed
+halfway carries on from where it stopped next time.
+
 Accuracy (1.8.2): after each jump the worker waits until VLC is really at the new time before it
 takes a picture, so a frame from before the jump is never kept, and each preview is filed under the
 time it really shows. A hover only shows a frame close to where the pointer is; when the pointer
@@ -19,8 +26,8 @@ import os
 import threading
 import time
 
-from PySide6.QtCore import QObject, QRect, Qt, Signal
-from PySide6.QtGui import QImage, QPainter
+from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QObject, Signal
+from PySide6.QtGui import QImage
 
 from . import engine as engine_mod
 from .background import BackgroundJob, cache_dir, file_key, prune_cache
@@ -28,15 +35,76 @@ from .background import BackgroundJob, cache_dir, file_key, prune_cache
 THUMB_W = 320          # pixels; shown at about half size on normal screens
 MAX_THUMBS = 150
 MIN_STEP_MS = 2000
-COLS = 10
-CACHE_FILES = 300      # keep at most this many sheets on disk
+ACCURATE_STEP_MS = 1000  # accurate previews only: one per second...
+MAX_ACCURATE = 3600      # ...but no more than this many per file
+ACCURATE_NEAR_MS = 600   # and one is shown only this close to the pointer
+CACHE_FILES = 300      # keep at most this many files' previews on disk
+CACHE_BYTES = 1 << 30  # and at most this much (1 GB), oldest first
+CACHE_VERSION = 4      # 1.9.0: JPEG frames in an append-only file, so a long film never needs one huge sheet
+SAVE_EVERY = 100       # write the cache's index after this many new frames
 ARRIVE_MS = 1200       # VLC counts as being at a jump's target once its time is this close
+ARRIVE_ACCURATE_MS = 300
 EXTRA_FRAMES = 120     # exact frames grabbed for resting hovers, kept for the open file only
+JPEG_QUALITY = 82
+DECODED = 12           # decoded previews kept ready for the hover
 
 
-def near_ms(step: int) -> int:
+def near_ms(step: int, accurate: bool = False) -> int:
     """How far from the pointer a preview may be and still be shown."""
+    if accurate:
+        return ACCURATE_NEAR_MS
     return max(1500, int(step * 0.75))
+
+
+def plan(length_ms: int, accurate: bool) -> tuple[int, int]:
+    """(step between previews in ms, how many) for a file of length_ms."""
+    if accurate:
+        step = max(ACCURATE_STEP_MS, -(-length_ms // MAX_ACCURATE))
+        return step, max(1, min(MAX_ACCURATE, length_ms // step))
+    step = max(MIN_STEP_MS, length_ms // MAX_THUMBS)
+    return step, min(MAX_THUMBS, max(1, length_ms // step))
+
+
+def to_jpeg(img: QImage) -> bytes:
+    ba = QByteArray()
+    buf = QBuffer(ba)
+    buf.open(QIODevice.WriteOnly)
+    img.save(buf, "JPG", JPEG_QUALITY)
+    buf.close()
+    return bytes(ba.data())
+
+
+def from_jpeg(data: bytes) -> QImage:
+    img = QImage()
+    img.loadFromData(data, "JPG")
+    return img
+
+
+def prune_previews(folder: str, keep_files: int = CACHE_FILES, keep_bytes: int = CACHE_BYTES):
+    """Keep the most recently used previews within keep_files files and keep_bytes bytes. Contact sheets
+    from before 1.9.0 (.jpg with a .json) aren't read any more, so they go."""
+    try:
+        old = [n for n in os.listdir(folder) if n.endswith(".jpg") or (n.endswith(".json") and not n.endswith(".pv.json"))]
+    except OSError:
+        return
+    for n in old:
+        try:
+            os.remove(os.path.join(folder, n))
+        except OSError:
+            pass
+    prune_cache(folder, ".pv", keep_files, (".pv.json",), keep_bytes)
+
+
+# One writer per cache file. A worker that was cancelled finishes its frame and writes its index after the
+# window has moved on, so a new worker for the same file (reopened, or the setting turned off and on again
+# within a few seconds) waits for it before it reads where the file ends or starts it afresh.
+_WRITERS: dict[str, threading.Lock] = {}
+_WRITERS_GUARD = threading.Lock()
+
+
+def _writer_lock(blob_path: str) -> threading.Lock:
+    with _WRITERS_GUARD:
+        return _WRITERS.setdefault(blob_path, threading.Lock())
 
 
 def _cache_dir() -> str:
@@ -52,18 +120,21 @@ class ThumbnailMaker(QObject, BackgroundJob):
         BackgroundJob.__init__(self)
         self.path = None
         self.step = 0
+        self.accurate = False
         self.size = (THUMB_W, 180)
         self.timestamps: dict[int, int] = {}
-        self.frames: dict[int, QImage] = {}   # index -> image
+        self.frames: dict[int, bytes] = {}    # index -> JPEG
         self.extra: dict[int, QImage] = {}    # exact frames for resting hovers: real time -> image
         self.total = 0
         self.length_ms = 0
         self._want = None                     # a time a resting hover asked for
+        self._decoded: dict[tuple, QImage] = {}
         self._lock = threading.Lock()         # guards path, frames and timestamps against the worker
 
     # ------------------------------------------------------------------ public
-    def start(self, path: str, length_ms: int, video_size: tuple[int, int]):
-        """Begin making previews for `path` (cancels any file in progress)."""
+    def start(self, path: str, length_ms: int, video_size: tuple[int, int], accurate: bool = False):
+        """Begin making previews for `path` (cancels any file in progress). accurate: a preview for every
+        second, and only ones close to the pointer are shown (#100)."""
         self.cancel()
         vlc = engine_mod.vlc
         if vlc is None or not path or length_ms <= 0 or not os.path.isfile(path):
@@ -75,14 +146,16 @@ class ThumbnailMaker(QObject, BackgroundJob):
             self.frames = {}
             self.timestamps = {}
             self.extra = {}
+            self._decoded = {}
             self._want = None
         self.length_ms = length_ms
         self.size = (THUMB_W, h)
-        self.step = max(MIN_STEP_MS, length_ms // MAX_THUMBS)
-        self.total = min(MAX_THUMBS, max(1, length_ms // self.step))
-        if self._load_cache():
+        self.accurate = bool(accurate)
+        self.step, self.total = plan(length_ms, self.accurate)
+        resume = self._load_cache()
+        if resume and len(self.frames) >= self.total:
             return
-        self._start_worker(self._run, path, False)
+        self._start_worker(self._run, path, False, resume)
 
     def cancel(self, wait: bool = False):
         """Stop making previews. The worker finishes on its own, so the window doesn't wait (M33)."""
@@ -92,7 +165,26 @@ class ThumbnailMaker(QObject, BackgroundJob):
             self.frames = {}
             self.timestamps = {}
             self.extra = {}
+            self._decoded = {}
             self._want = None
+
+    def progress(self) -> float:
+        """How much of the previews are made, 0 to 1."""
+        with self._lock:
+            return min(1.0, len(self.frames) / self.total) if self.total else 0.0
+
+    def done(self) -> bool:
+        return self.progress() >= 1.0
+
+    def _image(self, key, data):
+        """A decoded preview, from the few kept ready (decoding one takes about a millisecond)."""
+        img = self._decoded.get(key)
+        if img is None:
+            img = from_jpeg(data)
+            self._decoded[key] = img
+            while len(self._decoded) > DECODED:
+                self._decoded.pop(next(iter(self._decoded)))
+        return img
 
     def preview_at(self, ms: int):
         """The frame nearest to ms and the time it really shows, or (None, None) when no frame is close
@@ -101,17 +193,20 @@ class ThumbnailMaker(QObject, BackgroundJob):
         with self._lock:
             if self.step <= 0:
                 return None, None
-            best = None
-            for i, img in self.frames.items():
+            best = None                         # (time, kind, key)
+            for i in self.frames:
                 t = self.timestamps.get(i, i * self.step)
-                if best is None or abs(t - ms) < abs(best[1] - ms):
-                    best = (img, t)
-            for t, img in self.extra.items():
-                if best is None or abs(t - ms) < abs(best[1] - ms):
-                    best = (img, t)
-            if best is None or abs(best[1] - ms) > near_ms(self.step):
+                if best is None or abs(t - ms) < abs(best[0] - ms):
+                    best = (t, "f", i)
+            for t in self.extra:
+                if best is None or abs(t - ms) < abs(best[0] - ms):
+                    best = (t, "x", t)
+            if best is None or abs(best[0] - ms) > near_ms(self.step, self.accurate):
                 return None, None
-            return best
+            t, kind, key = best
+            if kind == "x":
+                return self.extra[key], t
+            return self._image((self.path, key), self.frames[key]), t
 
     def has_close(self, ms: int, within: int = ARRIVE_MS) -> bool:
         img, t = self.preview_at(ms)
@@ -120,12 +215,13 @@ class ThumbnailMaker(QObject, BackgroundJob):
     def request(self, ms: int):
         """Grab the frame at ms next (the pointer rests on the seek bar there). The worker keeps its own
         player open for this once the previews are made, and starts again for a file read from the cache."""
-        if engine_mod.vlc is None or not self.path or self.has_close(ms):
+        within = ARRIVE_ACCURATE_MS if self.accurate else ARRIVE_MS
+        if engine_mod.vlc is None or not self.path or self.has_close(ms, within):
             return
         with self._lock:
             self._want = max(0, min(int(ms), max(0, self.length_ms - 500)))
         if not self.busy():
-            self._start_worker(self._run, self.path, True)
+            self._start_worker(self._run, self.path, True, False)
 
     def _take_want(self):
         with self._lock:
@@ -133,72 +229,69 @@ class ThumbnailMaker(QObject, BackgroundJob):
             return w
 
     # ------------------------------------------------------------------ cache
-    def _sheet_paths(self, path):
-        base = os.path.join(_cache_dir(), file_key(path))
-        return base + ".jpg", base + ".json"
+    def _cache_paths(self, path):
+        base = os.path.join(_cache_dir(), file_key(path) + ("-a" if self.accurate else ""))
+        return base + ".pv", base + ".pv.json"
 
     def _load_cache(self) -> bool:
-        jpg, meta = self._sheet_paths(self.path)
+        """Read this file's previews made earlier: all of them, or as far as they got. True if any."""
+        blob, meta = self._cache_paths(self.path)
         try:
             with open(meta, encoding="utf-8") as f:
                 info = json.load(f)
-            # version 3 (1.8.2): older sheets could hold pictures from before a jump, so they're made again
-            if info.get("version") != 3 or info.get("step") != self.step or info.get("w") != self.size[0]:
+            if (info.get("version") != CACHE_VERSION or info.get("step") != self.step
+                    or info.get("w") != self.size[0] or not info.get("frames")):
                 return False
-            sheet = QImage(jpg)
-            if sheet.isNull():
-                return False
+            with open(blob, "rb") as f:
+                data = f.read()
         except (OSError, ValueError):
             return False
-        w, h = info["w"], info["h"]
-        for i in info["have"]:
-            r, c = divmod(i, COLS)
-            self.frames[i] = sheet.copy(QRect(c * w, r * h, w, h))
-            self.timestamps[i] = int(info["timestamps"][str(i)])
-        self.size = (w, h)
+        frames, stamps = {}, {}
         try:
-            os.utime(jpg)
+            for i, t, off, n in info["frames"]:
+                if off + n > len(data) or not 0 <= i < self.total:
+                    continue
+                frames[int(i)] = data[off:off + n]
+                stamps[int(i)] = int(t)
+        except (TypeError, ValueError):
+            return False
+        with self._lock:
+            self.frames, self.timestamps = frames, stamps
+        self.size = (info["w"], info.get("h", self.size[1]))
+        try:
+            os.utime(blob)
         except OSError:
             pass
-        return True
+        return bool(frames)
 
-    def _save_cache(self, path, frames, size, step, timestamps):
-        if not frames:
-            return
-        w, h = size
-        rows = (max(frames) // COLS) + 1
-        sheet = QImage(w * COLS, h * rows, QImage.Format_RGB32)
-        sheet.fill(Qt.black)
-        p = QPainter(sheet)
-        for i, img in frames.items():
-            r, c = divmod(i, COLS)
-            p.drawImage(c * w, r * h, img)
-        p.end()
-        jpg, meta = self._sheet_paths(path)
-        if sheet.save(jpg, "JPG", 82):
-            with open(meta, "w", encoding="utf-8") as f:
-                json.dump({"version": 3, "w": w, "h": h, "step": step,
-                           "have": sorted(frames), "timestamps": timestamps}, f)
-            prune_cache(_cache_dir(), ".jpg", CACHE_FILES, (".json",))
+    def _write_index(self, meta, entries, size, step):
+        tmp = meta + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump({"version": CACHE_VERSION, "w": size[0], "h": size[1], "step": step,
+                       "frames": entries}, f, separators=(",", ":"))
+        os.replace(tmp, meta)
 
     # ------------------------------------------------------------------ worker
-    def _order(self):
-        """Every 8th frame first (so the whole bar gets previews quickly), then the rest."""
+    def _order(self, have=()):
+        """Every 8th frame first (so the whole bar gets previews quickly), then the rest; ones already
+        made are left out."""
         coarse = list(range(0, self.total, 8))
-        return coarse + [i for i in range(self.total) if i % 8]
+        return [i for i in coarse + [i for i in range(self.total) if i % 8] if i not in have]
 
-    def _run(self, path, hovers_only, stop):
+    def _run(self, path, hovers_only, resume, stop):
         try:
-            self._grab(path, stop, hovers_only)
+            self._grab(path, stop, hovers_only, resume)
         except Exception:
             pass
 
-    def _grab(self, path, stop, hovers_only=False):
+    def _grab(self, path, stop, hovers_only=False, resume=False):
         w, h = self.size
         step = self.step
-        frames = {}
-        timestamps = {}
+        within = ARRIVE_ACCURATE_MS if self.accurate else ARRIVE_MS
         grabber = FrameGrabber(path, w, h, stop)
+        blob_path, meta = self._cache_paths(path)
+        entries, blob, offset = [], None, 0
+        locked = None
         try:
             if not grabber.open():
                 return
@@ -207,7 +300,7 @@ class ThumbnailMaker(QObject, BackgroundJob):
                 want = self._take_want()
                 if want is None:
                     return False
-                img, captured_ms = grabber.capture(want)
+                img, captured_ms = grabber.capture(want, within)
                 if img is not None:
                     with self._lock:
                         if self.path == path:
@@ -217,22 +310,61 @@ class ThumbnailMaker(QObject, BackgroundJob):
                     self.frame_ready.emit()
                 return True
 
-            for i in ([] if hovers_only else self._order()):
+            todo = []
+            if not hovers_only:
+                with self._lock:
+                    have = dict(self.frames) if resume else {}
+                todo = self._order(have)
+                if todo:
+                    writer = _writer_lock(blob_path)
+                    while not writer.acquire(timeout=0.1):
+                        if stop.is_set():
+                            return
+                    locked = writer
+                    if resume:          # carry on: the blob keeps what's there, the index is written anew
+                        offset = os.path.getsize(blob_path)
+                        try:
+                            with open(meta, encoding="utf-8") as f:
+                                entries = [e for e in json.load(f)["frames"] if e[0] in have]
+                        except (OSError, ValueError, KeyError):
+                            entries = []
+                        blob = open(blob_path, "ab")
+                    else:
+                        prune_previews(_cache_dir())
+                        try:
+                            os.remove(meta)     # an index from before would point into the new file
+                        except OSError:
+                            pass
+                        blob = open(blob_path, "wb")
+            new = 0
+            for i in todo:
                 if stop.is_set():
                     break
                 while hover() and not stop.is_set():
                     pass
-                img, captured_ms = grabber.capture(i * step)
+                img, captured_ms = grabber.capture(i * step, within)
                 if img is None:
                     break
+                data = to_jpeg(img)
                 with self._lock:
                     if self.path == path:
-                        self.frames[i] = img
+                        self.frames[i] = data
                         self.timestamps[i] = captured_ms
-                frames[i] = img
-                timestamps[i] = captured_ms
-            if frames and not stop.is_set():
-                self._save_cache(path, frames, (w, h), step, timestamps)
+                blob.write(data)
+                entries.append([i, captured_ms, offset, len(data)])
+                offset += len(data)
+                new += 1
+                if new % SAVE_EVERY == 0:
+                    blob.flush()
+                    self._write_index(meta, entries, (w, h), step)
+            if blob is not None:
+                blob.close()
+                blob = None
+                if entries:
+                    self._write_index(meta, entries, (w, h), step)
+            if locked is not None:
+                locked.release()
+                locked = None
             # The previews are made: stay ready for resting hovers, paused, until the file changes
             idle = time.time()
             while not stop.is_set() and time.time() - idle < 600:
@@ -244,6 +376,15 @@ class ThumbnailMaker(QObject, BackgroundJob):
         except Exception:
             pass
         finally:
+            if blob is not None:
+                try:
+                    blob.close()
+                    if entries:
+                        self._write_index(meta, entries, (w, h), step)
+                except OSError:
+                    pass
+            if locked is not None:
+                locked.release()
             grabber.close()
 
 
@@ -297,9 +438,9 @@ class FrameGrabber:
             time.sleep(0.02)
         return self.count > 0
 
-    def capture(self, target):
+    def capture(self, target, within=ARRIVE_MS):
         """Jump to target and take the first pictures VLC shows there: (image, the time it shows), or
-        (None, None) when stopped."""
+        (None, None) when stopped. VLC counts as there once its time is within `within` ms."""
         vlc, player = engine_mod.vlc, self.player
         if player.get_state() in (vlc.State.Ended, vlc.State.Error):
             player.stop()
@@ -310,7 +451,7 @@ class FrameGrabber:
         ts = time.time()
         # Pictures from before the jump can still arrive; wait until VLC is really there (1.8.2)
         while not self.stop.is_set() and time.time() - ts < 3.0:
-            if abs(player.get_time() - target) <= ARRIVE_MS:
+            if abs(player.get_time() - target) <= within:
                 break
             time.sleep(0.01)
         n0, ts = self.count, time.time()

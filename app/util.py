@@ -132,6 +132,11 @@ def norm(p: str) -> str:
     return os.path.normpath(os.path.abspath(p))
 
 
+def trash_word() -> str:
+    """What the system calls the place deleted files go to."""
+    return "Recycle Bin" if sys.platform == "win32" else "Trash"
+
+
 def short_path(path: str) -> str:
     """A folder as people say it: relative to the home folder when it's inside it (Pictures/Pylon)."""
     home = os.path.expanduser("~")
@@ -318,6 +323,20 @@ def match_subtitle(video: str, candidates: list[str], level: str = "episode") ->
     return best
 
 
+def subtitles_for(video: str, candidates: list[str]) -> list[str]:
+    """The candidates that go with this video: named after it or after its episode (S01E03), and files with
+    no episode in their name (Subs/English.srt next to a film). Other episodes' files in a shared Subs
+    folder are left out."""
+    ep = episode_key(Path(video).stem)
+    out = []
+    for c in candidates:
+        if match_subtitle(video, [c], "starts" if ep is None else "episode"):
+            out.append(c)
+        elif episode_key(Path(c).stem) is None:
+            out.append(c)
+    return out
+
+
 def auto_match_folder(videos: list[str], subs: list[str]) -> dict[str, str | None]:
     """Pair each video with its best subtitle from a pool of subtitle files."""
     out = {}
@@ -375,7 +394,8 @@ def parse_subtitles(path: str) -> list[tuple[int, int, str]]:
                 i += 1
                 body = []
                 while i < len(lines) and lines[i].strip():
-                    body.append(re.sub(r"<[^>]+>", "", lines[i]).strip())
+                    # styling tags, HTML (<i>) and ASS-style ({\an8}), which many SRT files carry
+                    body.append(re.sub(r"<[^>]+>|\{\\[^}]*\}", "", lines[i]).strip())
                     i += 1
                 cues.append((start, end, " ".join(body)))
             i += 1
@@ -386,7 +406,7 @@ def parse_subtitles(path: str) -> list[tuple[int, int, str]]:
                 if len(parts) >= 10:
                     txt = re.sub(r"\{[^}]*\}", "", parts[9]).replace("\\N", " ").strip()
                     cues.append((_ts_to_ms(parts[1]), _ts_to_ms(parts[2]), txt))
-    cues.sort()
+    cues.sort(key=lambda c: c[:2])          # by time; lines that start together keep the file's order
     return cues
 
 

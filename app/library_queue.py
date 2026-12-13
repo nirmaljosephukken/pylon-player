@@ -6,7 +6,7 @@ from . import theme
 from .icons import icon
 from .library_widgets import REVEAL_LABEL, ROLE_PATH, pick_media, reveal
 from .store import QUEUE_MODES
-from .util import display_name, is_audio, is_url, pretty_title
+from .util import display_name, is_audio, is_url, pretty_title, trash_word
 
 
 class QueueMixin:
@@ -96,6 +96,9 @@ class QueueMixin:
             if n == 1 and is_url(p):
                 m.addAction("Copy link", lambda: self._copy_link(p))
             m.addSeparator()
+            if n == 1 and not is_url(p):    # its own group: it removes the file, not just the queue entry
+                m.addAction(icon("trash", theme.TEXT, 16), f"Move to the {trash_word()}", lambda: self.win.trash_path(p))
+                m.addSeparator()
         if self.queue.count() > 1:
             m.addAction("Select all\tCtrl+A", self.queue.selectAll)
         m.addAction("Add files…", self._add_files_to_queue)

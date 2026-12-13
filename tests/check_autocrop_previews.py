@@ -23,9 +23,9 @@ REAL_VLC = engine.vlc
 engine.vlc = None
 from app import autocrop, thumbs
 from app.autocrop import BorderFinder, edges, find_borders
-from app.engine import AUTO_CROP, Engine
-from app.store import Store, ratio_label
-from app.thumbs import FrameGrabber, ThumbnailMaker
+from app.engine import Engine
+from app.store import AUTO_CROP, Store, ratio_label
+from app.thumbs import FrameGrabber, ThumbnailMaker, to_jpeg
 from app.window import MainWindow
 
 app = QApplication.instance() or QApplication([])
@@ -138,7 +138,7 @@ class Previews(unittest.TestCase):
         m = ThumbnailMaker()
         m.path, m.step, m.length_ms = "film.mkv", step, 600_000
         for i, t in (frames or {}).items():
-            m.frames[i] = QImage(8, 8, QImage.Format_RGB32)
+            m.frames[i] = to_jpeg(QImage(8, 8, QImage.Format_RGB32))
             m.timestamps[i] = t
         for t in extra or ():
             m.extra[t] = QImage(8, 8, QImage.Format_RGB32)
@@ -167,7 +167,7 @@ class Previews(unittest.TestCase):
             self.assertEqual(started, [])
             m.request(60_000)
             self.assertEqual(m._want, 60_000)
-            self.assertEqual(started, [("film.mkv", True)])  # a worker for hovers only
+            self.assertEqual(started, [("film.mkv", True, False)])  # a worker for hovers only
             m.request(10 ** 9)                                # never past the end
             self.assertEqual(m._want, 600_000 - 500)
         self.assertEqual(m._take_want(), 600_000 - 500)
@@ -203,7 +203,7 @@ class WindowCrop(unittest.TestCase):
         self.temp.cleanup()
 
     def test_auto_is_in_the_crop_row(self):
-        self.assertEqual(self.win.sidebar.crop.values[:2], ["", AUTO_CROP])
+        self.assertEqual(self.win.sidebar.crop.values[:3], ["", AUTO_CROP, "fill"])
 
     def test_choosing_auto(self):
         w, e = self.win, self.win.engine
@@ -239,7 +239,7 @@ class WindowCrop(unittest.TestCase):
         self.assertEqual(w.choose_crop("4:3"), "Crop: 4:3")
         self.assertEqual(w.choose_crop(""), "Crop: None")
         e.current, e.auto_borders = "https://cdn.example/live/index.m3u8", None     # as open() does
-        self.assertEqual(w.choose_crop(AUTO_CROP), "Crop: Auto works on files on this computer")
+        self.assertEqual(w.choose_crop(AUTO_CROP), "Crop: finding black bars works on files on this computer")
 
     def test_a_preset_with_auto_starts_looking(self):
         w, e = self.win, self.win.engine
@@ -259,7 +259,8 @@ class WindowCrop(unittest.TestCase):
             seen.append(w._act_cycle_chip("cycle_crop"))
             self.assertNotEqual(e.live["crop"], AUTO_CROP)
         self.assertEqual(seen[0], "Crop: 16:9")
-        self.assertIn("Crop: No crop", seen)
+        self.assertIn("Crop: Fill window", seen)                # 1.9.0: after the ratios
+        self.assertIn("Crop: None", seen)
         e.live["crop"] = AUTO_CROP                              # picked in the panel: the key goes on from the start
         self.assertEqual(w._act_cycle_chip("cycle_crop"), "Crop: 16:9")
 

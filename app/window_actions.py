@@ -7,9 +7,10 @@ from PySide6.QtCore import QStandardPaths, Qt
 from PySide6.QtWidgets import QAbstractItemView, QApplication, QLineEdit
 
 from . import APP_NAME
-from .engine import AUTO_CROP, NAV_ACTIVATE, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_UP
+from .engine import NAV_ACTIVATE, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_UP
 from .sidebar import KeySlider
 from .stage import PAGE_HOME
+from .store import AUTO_CROP, FILL_CROP, join_crop, split_crop
 from .util import SPEED_STEPS, fmt_delay, fmt_time, short_path
 
 
@@ -24,10 +25,9 @@ def snapshot_dir() -> str:
 
 
 class ActionsMixin:
-    def _cycle_chip(self, chips, live_key, setter, what, skip=()):
-        """Step to the next choice in the settings panel's row for this (aspect ratio or crop, #56).
-        Choices in skip are left out (the crop key steps past Auto, which looks through the file, #100)."""
-        values = [v for v in chips.values if v not in skip]
+    def _cycle_chip(self, chips, live_key, setter, what):
+        """Step to the next choice in the settings panel's row for this (aspect ratio, #56)."""
+        values = list(chips.values)
         cur = self.engine.live.get(live_key, "")
         i = (values.index(cur) + 1) % len(values) if cur in values else 1 % len(values)
         setter(values[i])
@@ -107,6 +107,8 @@ class ActionsMixin:
             "minimize": quiet(self.minimize_window),
             "quit": quiet(self.close),
             "audio_only": lambda _a: self.set_audio_only(not self.store.setting("audio_only")),
+            "read_aloud": lambda _a: self.set_read_aloud(not self.read_aloud.on()),
+            **self._extra_actions(quiet),       # window_extras.py
         }
 
     def _act_play_pause(self, _a):
@@ -219,13 +221,22 @@ class ActionsMixin:
         self.sidebar.audio_delay.set_value(d)
         return f"Audio delay {fmt_delay(d)}"
 
+    def set_read_aloud(self, on: bool) -> str:
+        """Read subtitles aloud on or off (#103): the Subtitles tab's switch, the menu and its shortcut."""
+        return self.read_aloud.set_on(on)
+
     def _act_cycle_chip(self, action):
         e = self.engine
         if not e.current:
             return None
         if action == "cycle_aspect":
             return self._cycle_chip(self.sidebar.aspect, "aspect", e.set_aspect, "Aspect ratio")
-        return self._cycle_chip(self.sidebar.crop, "crop", self.choose_crop, "Crop", skip=(AUTO_CROP,))
+        # The crop key steps past Auto, which looks through the file (#100); a ratio or Fill keeps the
+        # "Cut off black bars first" choice from the settings panel
+        shapes = [v for v in self.sidebar.crop.values if v not in (AUTO_CROP, FILL_CROP)] + [FILL_CROP]
+        cur = split_crop(e.live["crop"])[1]
+        shape = shapes[(shapes.index(cur) + 1) % len(shapes)] if cur in shapes else shapes[1 % len(shapes)]
+        return self.choose_crop(join_crop(bool(self.store.setting("crop_bars_first")), shape) if shape else "")
 
     def _act_bookmark(self, _a):
         e = self.engine

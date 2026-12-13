@@ -20,12 +20,14 @@ from .store import DEFAULT_SHORTCUTS, QUEUE_MODES
 from .util import fmt_time, is_audio, parse_jump, is_disc, is_url, win_enable_close, win_set_topmost
 from .stage import PAGE_AUDIO, PAGE_HOME, PAGE_VIDEO, VideoSurface  # noqa: F401  (tests import these from here)
 from .autocrop import BorderFinder
+from .read_aloud import ReadAloud
 from .thumbs import ThumbnailMaker
 from .updates import UpdateChecker
 from .waveform import WaveformMaker
 from .media_controls import MediaControls
 from .widgets import IconButton, JumpBox, SeekPreview, Toast
 from .window_actions import ActionsMixin
+from .window_extras import ExtrasMixin
 from .window_menus import MenusMixin
 from .window_panels import PanelsMixin
 from .play_queue import PlayQueue
@@ -57,7 +59,7 @@ MEDIA_KEYS = {Qt.Key_MediaTogglePlayPause: "toggle", Qt.Key_MediaPlay: "toggle",
 # which is what the keypad's + and the + key of many keyboards send (#39).
 SHORTCUT_ALIASES = {"Return": "Enter", "Ctrl+=": "Ctrl++"}
 
-class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMixin, QMainWindow):
+class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMixin, ExtrasMixin, QMainWindow):
     def __init__(self, store):
         super().__init__()
         # Window state that Qt events can read before the rest is built, or that is set on first use.
@@ -101,6 +103,10 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
         self._hold_key = None           # the key that started it, whose release ends it
         self._jump_box = None           # the box for typing a time to jump to
         self.media_keys = MediaControls(self)     # media keys and the system's media controls
+        self.read_aloud = ReadAloud(self)         # subtitles read aloud with the computer's voices (#103)
+        # a new video, or subtitles added or downloaded for it: work out which file to read
+        self.engine.media_changed.connect(lambda _t: QTimer.singleShot(60, self.read_aloud.refresh))
+        self.engine.subtitle_added.connect(self.read_aloud.refresh, Qt.QueuedConnection)
         self.media_keys.position_source = lambda: self.engine.time() if self.engine.current else 0
         self.media_keys.command.connect(self.media_command)
         self.media_keys.seek_to.connect(lambda ms: self.engine.seek(ms) if self.engine.current else None)
@@ -160,6 +166,7 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
         self._update_release = None      # a newer release we know about
         self._manual_update_check = False
 
+        self._init_extras()               # window_extras.py
         self.library = LibraryPanel(self)
         self.home = HomePage(self)
         self.stage.addWidget(self.home)
@@ -205,6 +212,8 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
             self._vsr_late.append(t)
         # Super Resolution goes black whenever VLC has to letterbox the picture in its video area (#42),
         # so with it on, Pylon draws the black bars itself and sizes VLC's area to the picture.
+        # Fill window crops the picture to the video page's shape, so it follows the window (#100)
+        self.video.resized.connect(lambda: self.engine.set_area(self.video.width(), self.video.height()))
         self.video.resized.connect(self._fit_video)
         self.engine.picture_changed.connect(self._fit_video)
         self.engine.wake_picture.connect(self._wake_picture)
@@ -288,6 +297,7 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
             self.engine.set_window(int(self.video.canvas.winId()))
             if self.store.setting("media_controls"):
                 self.media_keys.start(int(self.winId()))
+                self.taskbar.start(int(self.winId()))      # Windows: progress and buttons on the taskbar
             if self.can_integrate_desktop() and self.store.setting("desktop_entry") not in (None, "", os.environ.get("APPIMAGE")):
                 self.install_desktop_entry(quiet=True)   # the AppImage was moved or updated
             if not self.engine.ok:
@@ -545,6 +555,7 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
         page = self.stage.currentIndex()
         self._apply_pin()
         self._check_ab()                 # Repeat a part keeps going while minimized or hidden (#73)
+        self._second_tick()              # the second subtitles' line (window_extras.py)
         if page == PAGE_HOME or self.isMinimized() or not self.isVisible():
             self.video.unsetCursor()
             self._set_bars(False)
@@ -932,18 +943,6 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
         order = list(QUEUE_MODES)
         self.set_queue_mode(order[(order.index(self.queue_mode) + 1) % len(order)])
 
-    def set_sleep_timer(self, minutes):
-        self._sleep_end_of_file = minutes == -1
-        self._sleep_deadline = time.monotonic() + minutes * 60 if minutes and minutes > 0 else None
-        if minutes == 0:
-            self.sidebar.sleep_label.setText("")
-            self.toast("Sleep timer off")
-        elif minutes == -1:
-            self.sidebar.sleep_label.setText("Pausing when this file ends")
-            self.toast("Sleep at the end of this file")
-        else:
-            self.toast(f"Sleep in {minutes} min")
-
     # ================================================================ fullscreen / PiP
     def toggle_fullscreen(self):
         if self._pip:
@@ -953,9 +952,10 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
                 self.showMaximized()
             else:
                 self.showNormal()
+            self._leave_fullscreen_screen()
         else:
             self._was_max = self.isMaximized()
-            self.showFullScreen()
+            self._show_fullscreen()            # on the screen Preferences name, if any
         self.top.set_fullscreen(self.isFullScreen())
         self._overlay_geo = None
 
@@ -1271,6 +1271,8 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
             return
         self._shut_down = True
         self.media_keys.stop()
+        self.read_aloud.close()
+        self._extras_shutdown()
         # let the background readers' VLC instances go before VLC and Qt shut down
         self.thumbs.cancel(wait=True)
         self.borders.cancel(wait=True)
@@ -1283,7 +1285,7 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
 
     def closeEvent(self, e):
         self.shutdown()
-        for w in (self.top, self.bottom, self.osd):
+        for w in (self.top, self.bottom, self.osd, self.second_sub):
             w.close()
         self.video.unsetCursor()
         super().closeEvent(e)
