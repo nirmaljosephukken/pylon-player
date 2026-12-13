@@ -4,7 +4,7 @@
 
 ### [⬇ Download page: nirmaljosephukken.github.io/pylon-player](https://nirmaljosephukken.github.io/pylon-player/)
 
-**Direct downloads:** [Windows](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-Setup-1.8.2.exe) · [Linux](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-1.8.2-x86_64.AppImage) · [macOS](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-1.8.2-macOS.zip) · [All releases](https://github.com/nirmaljosephukken/pylon-player/releases)
+**Direct downloads:** [Windows](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-Setup-1.9.0.exe) · [Linux](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-1.9.0-x86_64.AppImage) · [macOS](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-1.9.0-macOS.zip) · [All releases](https://github.com/nirmaljosephukken/pylon-player/releases)
 You also need [VLC](https://www.videolan.org/vlc/) installed. See [Install](#install).
 
 **New to Pylon?** The [user guide](https://nirmaljosephukken.github.io/pylon-player/guide.html) shows every screen, panel and setting with pictures and step-by-step how-tos. It's also available as a [PDF](https://nirmaljosephukken.github.io/pylon-player/guide/Pylon-User-Guide.pdf).
@@ -20,6 +20,8 @@ Pylon puts a new interface on top of libVLC, the engine inside VLC media player.
 ![Library, queue and settings sidebar](docs/panels.png)
 
 ## What's new
+
+**1.9.0, the feature edition:** Mark where a show's **intro ends** and where its **credits start** once (Settings > Playback), and every episode in the folder skips them; a chapter called Opening or Intro gets a **Skip intro** button. **Subtitle line jumps** go to the previous or next line or play a line again (`Alt+Left`, `Alt+Right`, `Alt+Down`), and **All lines** lists every line to click, with a search box. **Second subtitles** show another subtitle file at the top of the picture, such as Japanese above English. **Read aloud** (`Shift+R`) says each subtitle line with the voices your computer already has. The sound can be **swapped left and right**, played from **one side** or in **mono**, placed around you in **headphones**, and moved up or down in **pitch** without changing the speed; songs and albums can play at the **same loudness** (ReplayGain). **Cut off black bars first** chains Auto with a crop ratio, and **Fill** crops the picture to the window. **Smooth colour banding** and **Reduce noise** clean up old video. **Copy the picture** (`Ctrl+Shift+C`), **save the A–B part as a clip**, **record a stream**, and **move a file to the Recycle Bin** from the library, the queue or the video's menu. The **sleep timer** turns the sound down over its last minute and can then quit Pylon, or sleep or shut down the computer after a 30-second countdown you can cancel. The window can **take the video's size** (50%, 100%, 200%), **full screen** can always go to the screen you pick, and on Windows the taskbar button shows the **progress** with **Previous, Play and Next** under its preview. **Accurate previews only** shows only seek previews taken right where you point. Nothing new to install, and no new permissions.
 
 **1.8.2:** **Crop > Auto** (Settings > Video) finds black bars that are part of the picture itself, such as a 4:3 show uploaded as 16:9, and crops them off. **Seek previews** show the moment you point at: each one is labelled with the time it really shows, and resting the pointer fetches that exact moment. The **Network buffer** now also stretches the buffer of HLS and DASH streams at 30 and 60 seconds. With **Keep the controls visible** on, opening the Library on Windows no longer draws the top bar twice. The user guide and Good to know explain what to do when a web video won't open from the **Open in VLC** extension.
 
@@ -104,7 +106,7 @@ Pylon plays everything through **VLC**, which you install yourself (Pylon never 
 | | Windows 10 / 11 (64-bit) | Linux (x86-64) | macOS 14+ |
 | --- | --- | --- | --- |
 | **1. VLC** | [VLC 64-bit installer](https://www.videolan.org/vlc/download-windows.html) | `sudo apt install vlc` (Ubuntu, Debian, Mint), `sudo dnf install vlc` (Fedora, from RPM Fusion), `sudo pacman -S vlc` (Arch) | [VLC for macOS](https://www.videolan.org/vlc/download-macosx.html), dragged into Applications |
-| **2. Pylon** | `Pylon-Setup-1.8.2.exe` | `Pylon-1.8.2-x86_64.AppImage` | `Pylon-1.8.2-macOS.zip` |
+| **2. Pylon** | `Pylon-Setup-1.9.0.exe` | `Pylon-1.9.0-x86_64.AppImage` | `Pylon-1.9.0-macOS.zip` |
 | **3. Run** | Run the setup. No admin rights needed. | `chmod +x Pylon-*.AppImage`, then double-click it | Unzip, move **Pylon** to Applications, see the first-launch note below |
 
 Nothing else is needed: each download carries its own Python and Qt.
@@ -160,8 +162,18 @@ Windows: install 64-bit Python 3.10+, then double-click `setup.bat` in a clone o
 | **Per-show presets** | Save timing, look, tracks, speed and filters once. Every file in that folder gets them automatically. |
 | **Default tracks** | Pick a subtitle or audio language to switch to on every episode. |
 | **Add subtitles in bulk** | To this file, a whole folder or the whole queue. Files are matched by name or episode number (S01E02, 1x02, E02), you can fix any pairing, and pairings are remembered. **Download…** gets them from OpenSubtitles.com, one you pick for a file or the best for every video, and "Search online" opens subtitle sites in your browser. |
-| **Picture and sound presets** | Vivid, Bright, Cinema, Soft, Mono, plus sliders and **Sharpen**. VLC's equalizer presets as one-click chips. Rotate, flip, crop, zoom and aspect ratio. |
-| **Playback** | Speed, sleep timer (including "end of this file"), queue mode, starting the queue again at the end, and media info. |
+| **Picture and sound presets** | Vivid, Bright, Cinema, Soft, Mono, plus sliders and **Sharpen**. VLC's equalizer presets as one-click chips. Rotate, flip, crop, zoom and aspect ratio. Crop **Auto** finds black bars built into the picture, **Fill** crops to the window's shape, and **Cut off black bars first** does both, for a 4:3 show with black sides on a 16:10 screen. |
+| **Playback** | Speed, sleep timer (including "end of this file"), queue mode, starting the queue again at the end, and media info. The sleep timer fades the sound out over the last minute and can then pause, quit Pylon, or put the computer to sleep or shut it down (with 30 seconds to cancel). |
+| **Skip intro and credits** | Mark where a show's intro ends and where its credits start once (Settings > Playback), and every file in that folder starts after the intro and moves on to the next episode at the credits. Files with a chapter called Opening or Intro get a **Skip intro** button. |
+| **Subtitle lines** | `Alt+Left` / `Alt+Right` jump to the previous or next line, `Alt+Down` says the last line again. **All lines…** lists every line with a search box; click one to go there. |
+| **Two subtitles at once** | Settings > Subtitles > Second subtitles shows another subtitle file at the top of the picture, for learning a language or watching with someone. |
+| **Sound tools** | Sound channels (swap left and right, left only, right only, mono), surround sound for headphones, pitch up or down 12 semitones without changing speed, and songs at the same loudness (ReplayGain, per song or per album). Settings > Audio. |
+| **Clips and recording** | Repeat a part, then **Save as a clip** to keep just that part as a file in Videos\Pylon. **Record the stream** saves a live stream while you watch. Cuts land on the nearest key frame. |
+| **Copy the picture** | `Ctrl+Shift+C` puts the current frame on the clipboard, ready to paste. |
+| **Recycle Bin** | Right-click a file in the library, queue or video and move it to the Recycle Bin (Trash on Linux and macOS), so you can tidy up after watching. |
+| **Window and screens** | Right-click > Video > Window size: 50%, 100%, 200% of the video or as big as fits. Preferences > Interface can size the window to each video and choose which monitor full screen uses. |
+| **Taskbar** | On Windows the taskbar button shows how far into the file you are, and its preview has previous, play/pause and next buttons. |
+| **Cleaner picture** | Settings > Video: **Smooth colour banding** for skies and dark scenes, **Reduce noise** for grainy or old video. |
 | **Music** | Songs from your library folders, sorted by **artist, album and song**, with cover art from the files. Open an album and press Play, or double-click any song. **Shuffle all** plays everything in the view in a random order, and you can sort by Recently played or Most played. |
 | **Library** | Opens from the folder name in the top bar without leaving the video. Back, forward, up, address bar, search, sorting (including unwatched first), pins, recent files, playlists and streams. |
 | **Continue watching** | A home page with what you were watching and how far you got, plus a "Continue from 12:34" button next to the play controls. Hover a card and click ✓✓ to mark it as watched. Music has its own **Continue listening** row that resumes an album from the song you were on. Playlists show how many items you've watched and pick up from the first one you haven't finished. |
@@ -171,6 +183,7 @@ Windows: install 64-bit Python 3.10+, then double-click `setup.bat` in a clone o
 | **Themes** | Dark, Pitch black, Warm grey, Midnight blue, a custom tint from any colour, and **neon** themes (Neon, Sunset, Aurora, Synthwave) with glowing gradient highlights. Preferences > General. |
 | **Updates** | Pylon checks once a day whether a new version is out. On Windows, **Update now** downloads and runs the installer for you; on Linux and macOS it opens the download page. Menu > Check for updates. |
 | **Download subtitles** | `Shift+D`, or Find online in the Subtitles tab. Searches OpenSubtitles.com for the file and marks the subtitles made for that exact file. No setup needed. Without an account OpenSubtitles allows a few downloads a day; sign in with a free OpenSubtitles.com account in Preferences > Subtitles for your account's daily limit. |
+| **Read aloud** | Settings > Subtitles or `Shift+R`. Each line of the subtitle file is said as it comes up, with the voices your computer already has, in step with jumps, pauses, speed and subtitle timing. Pick the voice, speed and volume; sounds like [door slams] can be left out. Works with subtitle files (added, downloaded or next to the video), not subtitles stored inside the video. |
 | **Audio only** | Settings > Audio, or the right-click menu. The sound without the picture, for every file until you turn it off: less power, and Now Playing instead of a black screen. |
 | **Streams your way** | The quality playing shows beside the time. Preferences > Playback caps HLS and DASH streams at 1080p, 720p or 480p to save data, and keeps up to 60 seconds of a stream ready for patchy connections. |
 | **Preferences in plain words** | Accent color, auto-hide delay, resume behaviour, subtitle auto-detection, the volume Pylon starts at. Each has an info icon. |
@@ -196,6 +209,10 @@ Windows: install 64-bit Python 3.10+, then double-click `setup.bat` in a clone o
 | Shift+K / K | Audio earlier / later |
 | V / B | Next subtitle / audio track |
 | A / C | Next aspect ratio / crop |
+| Shift+R | Read subtitles aloud on or off |
+| Alt+Left / Alt+Right | Previous / next subtitle line |
+| Alt+Down | Last subtitle line again |
+| Ctrl+Shift+C | Copy the picture |
 | Ctrl+B | Bookmark |
 | Ctrl+L / Ctrl+T / Ctrl+Q | Library, settings sidebar, queue |
 | Ctrl+Shift+L | Show or hide both side panels |
@@ -221,7 +238,8 @@ Mouse: click the video to play or pause, hold for 2× speed, double-click for fu
 * **VLC location.** Pylon finds a normally installed VLC by itself. For a portable VLC use **Locate VLC folder…** (no restart needed), put it in a `VLC` folder next to Pylon, or set the `PYLON_VLC_DIR` environment variable.
 * **Some changes restart the video.** Changing the subtitle look or rotating restarts the video at the same spot, because VLC reads those settings when its engine starts.
 * **A web video won't open from the Open in VLC extension?** Many sites play their videos in an embedded player that comes from another site. If the extension sends Pylon the outer page, the video often won't play (VLC can't play it either). Find the embedded player's own link with a browser extension such as [checkIframe](https://github.com/CarlosAMolina/checkIframe) or Iframe QuickLink, open that link in its own tab, and send it to Pylon from there. Thanks to darklight9630-arch for the tip (#91).
-* **Seek previews** work for video files on your computer (not online streams). Turn them off in **Preferences > Interface** if you prefer.
+* **Seek previews** work for video files on your computer (not online streams). Turn them off in **Preferences > Interface** if you prefer, or turn on **Accurate previews only** there to see only previews taken right where you point (a few minutes of background work per video, about 30 MB per hour of video).
+* **Read aloud** needs no setup on Windows and macOS. On Linux it uses `espeak-ng`, `espeak` or Speech Dispatcher (`spd-say`), which most desktops have; without one the option is greyed out and says what to install.
 * **Not built yet** (from the original concept): reverse playback and a drag-and-drop layout editor.
 * **DVDs** play from `.iso` images and copied `VIDEO_TS` folders. Encrypted discs in a drive and Blu-ray menus depend on what your VLC supports.
 

@@ -132,6 +132,11 @@ def norm(p: str) -> str:
     return os.path.normpath(os.path.abspath(p))
 
 
+def trash_word() -> str:
+    """What the system calls the place deleted files go to."""
+    return "Recycle Bin" if sys.platform == "win32" else "Trash"
+
+
 def short_path(path: str) -> str:
     """A folder as people say it: relative to the home folder when it's inside it (Pictures/Pylon)."""
     home = os.path.expanduser("~")
@@ -386,7 +391,7 @@ def parse_subtitles(path: str) -> list[tuple[int, int, str]]:
                 if len(parts) >= 10:
                     txt = re.sub(r"\{[^}]*\}", "", parts[9]).replace("\\N", " ").strip()
                     cues.append((_ts_to_ms(parts[1]), _ts_to_ms(parts[2]), txt))
-    cues.sort()
+    cues.sort(key=lambda c: c[:2])          # by time; lines that start together keep the file's order
     return cues
 
 

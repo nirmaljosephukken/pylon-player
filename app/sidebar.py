@@ -13,12 +13,14 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFontComboBox, QGridLayout,
 
 from . import theme
 from .colour_dialog import choose_colour
-from .engine import (AUTO_CROP, CUSTOM_EQ, DEFAULT_SUB_STYLE, EQ_RANGE, NAV_ACTIVATE, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_UP,
+from .engine import (CUSTOM_EQ, DEFAULT_SUB_STYLE, EQ_RANGE, NAV_ACTIVATE, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_UP,
                      VISUALIZERS)
 from .icons import icon
+from .sidebar_extras import SidebarExtrasMixin
+from .speech import RATE_STEPS
 from .util import (SPEED_PRESETS, subtitle_query, find_subtitle_candidates, fmt_delay, fmt_time, is_url,
                    match_subtitle, parse_subtitles)
-from .store import QUEUE_MODES, ratio_label
+from .store import AUTO_CROP, FILL_CROP, QUEUE_MODES, join_crop, ratio_label, split_crop
 from .widgets import ChipGroup, IconButton, SubtitleTimeline, muted, section, subtitle_search_menu
 
 # The picture sliders at their middle: no change to the picture (brightness etc. in percent, hue in degrees)
@@ -234,7 +236,7 @@ class EqualizerPanel(QWidget):
             self._timer.start()
 
 
-class SettingsSidebar(QWidget):
+class SettingsSidebar(SidebarExtrasMixin, QWidget):
     WIDTH = 340
     TABS = ("subtitles", "audio", "video", "playback", "bookmarks")    # in the order they are shown
 
@@ -357,6 +359,52 @@ class SettingsSidebar(QWidget):
         self.sub_delay = ValueSlider(-10000, 10000, 50, 0, fmt_delay, nudge=50, reset=0)
         self.sub_delay.changed.connect(self._set_sub_delay)
         lay.addWidget(self.sub_delay)
+        self._extras_subtitles(lay)          # lines and a second subtitle file (sidebar_extras.py)
+
+        # #103: each line of the subtitle file said as it comes up, with the computer's own voices
+        lay.addWidget(section("Read aloud"))
+        self.ra_on = QCheckBox("Read the subtitles aloud")
+        self.ra_on.setToolTip("Says each subtitle line as it comes up, with the voices your computer already has")
+        self.ra_on.toggled.connect(lambda on: self.win.toast(self.win.set_read_aloud(on)))
+        lay.addWidget(self.ra_on)
+        self.ra_note = muted("")
+        self.ra_note.setWordWrap(True)
+        lay.addWidget(self.ra_note)
+        self.ra_box = QWidget()
+        g = QGridLayout(self.ra_box)
+        g.setContentsMargins(0, 0, 0, 0)
+        g.setHorizontalSpacing(8)
+        g.setVerticalSpacing(6)
+        self.ra_file = QComboBox()
+        self.ra_file.setToolTip("The subtitle file that's read aloud")
+        self.ra_file.activated.connect(lambda i: self.win.read_aloud.pick(self.ra_file.itemData(i)))
+        self.ra_voice = QComboBox()
+        self.ra_voice.activated.connect(lambda i: self.win.read_aloud.set_voice(self.ra_voice.itemData(i)))
+        self.ra_rate = QComboBox()
+        for pct in RATE_STEPS:
+            self.ra_rate.addItem(f"{pct}%", pct)
+        self.ra_rate.setToolTip("How fast the voice speaks. A long line with little time is read a bit faster, "
+                                "so it's finished before the next one")
+        self.ra_rate.activated.connect(lambda i: self.win.read_aloud.set_rate(self.ra_rate.itemData(i)))
+        for row, (label, w) in enumerate((("File", self.ra_file), ("Voice", self.ra_voice), ("Speed", self.ra_rate))):
+            g.addWidget(QLabel(label), row, 0)
+            g.addWidget(w, row, 1)
+            # long file and voice names mustn't widen the panel
+            w.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+            w.setMinimumContentsLength(6)
+            w.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Fixed)
+        g.setColumnStretch(1, 1)
+        g.addWidget(QLabel("Volume"), 3, 0)
+        self.ra_volume = ValueSlider(0, 100, 5, 100, lambda v: f"{v}%")
+        self.ra_volume.changed.connect(lambda v: self.win.read_aloud.set_volume(v))
+        g.addWidget(self.ra_volume, 3, 1)
+        self.ra_skip = QCheckBox("Skip sound descriptions")
+        self.ra_skip.setToolTip("Leaves out [door slams], (LAUGHS), ♪ music ♪ and speaker names such as JOHN:")
+        self.ra_skip.toggled.connect(lambda on: self.win.read_aloud.set_skip_sounds(on))
+        g.addWidget(self.ra_skip, 4, 0, 1, 2)
+        lay.addWidget(self.ra_box)
+        self._ra_filled = False
+        self.win.read_aloud.changed.connect(self.refresh_read_aloud)
 
         lay.addWidget(section("Look"))
         mode = QHBoxLayout()
@@ -421,6 +469,44 @@ class SettingsSidebar(QWidget):
         self.sub_lang.currentTextChanged.connect(lambda t: self.store.set_setting("sub_lang", t.strip()))
         lay.addWidget(self.sub_lang)
         lay.addStretch(1)
+
+    def refresh_read_aloud(self):
+        """Show the read aloud settings: on or off, the file it reads and why it can't (#103)."""
+        ra, st = self.win.read_aloud, self.store
+        if not self._ra_filled:
+            # The voices are looked up the first time this is shown
+            self._ra_filled = True
+            self.ra_voice.clear()
+            for vid, name in ra.voice.voices():
+                self.ra_voice.addItem(name, vid)
+            self.ra_voice.setCurrentIndex(max(0, self.ra_voice.findData(st.setting("read_aloud_voice") or "")))
+            self.ra_rate.setCurrentIndex(max(0, self.ra_rate.findData(st.setting("read_aloud_rate") or 100)))
+            self.ra_volume.set_value(int(st.setting("read_aloud_volume")))
+            self.ra_skip.blockSignals(True)
+            self.ra_skip.setChecked(bool(st.setting("read_aloud_skip_sounds")))
+            self.ra_skip.blockSignals(False)
+        can = ra.available()
+        self.ra_on.blockSignals(True)
+        self.ra_on.setChecked(ra.on() and can)
+        self.ra_on.setEnabled(can)
+        self.ra_on.blockSignals(False)
+        self.ra_file.clear()
+        for path in ra.files:
+            self.ra_file.addItem(os.path.basename(path), path)
+        self.ra_file.setCurrentIndex(max(0, self.ra_file.findData(ra.source)))
+        if not can:
+            note = ra.reason()
+        elif not self.engine.current:
+            note = "Reads the subtitle file of the video you play."
+        elif not ra.files:
+            note = ("This video has no subtitle file to read. Add one or find one online. Subtitles inside "
+                    "the video file can't be read aloud.")
+        else:
+            note = ""
+        self.ra_note.setText(note)
+        self.ra_note.setVisible(bool(note))
+        self.ra_box.setEnabled(can)
+        self.ra_file.setEnabled(len(ra.files) > 1)
 
     def _set_sub_delay(self, ms):
         self.engine.set_sub_delay(ms)
@@ -538,6 +624,7 @@ class SettingsSidebar(QWidget):
         self._eq_save_timer.setInterval(600)
         self._eq_save_timer.timeout.connect(
             lambda: self.store.set_setting("eq_custom", self.engine.live.get("eq_custom")))
+        self._extras_audio(lay)              # channels, pitch, songs at the same loudness
         lay.addWidget(section("Visualization"))
         # VLC's visualizations while sound with no video plays (#85)
         self.visualizer = ChipGroup([(v[0], k) for k, v in VISUALIZERS.items()], cols=3,
@@ -625,9 +712,19 @@ class SettingsSidebar(QWidget):
         lay.addWidget(self.aspect)
 
         lay.addWidget(section("Crop and zoom"))
-        self.crop = ChipGroup([], cols=3)
-        self.crop.picked.connect(lambda v: self.win.toast(self.win.choose_crop(v)))
+        self.crop = ChipGroup([], cols=3, tips={
+            "": "Show the whole picture",
+            AUTO_CROP: "Find the black bars that are part of the picture itself and cut them off",
+            FILL_CROP: "Crop the picture to the shape of the window, so it fills it with no black bars"})
+        self.crop.picked.connect(self._crop_picked)
         lay.addWidget(self.crop)
+        # The crop chain (#100): take off black bars baked into the picture, then crop what's left
+        self.crop_bars = QCheckBox("Cut off black bars first")
+        self.crop_bars.setToolTip("With a ratio or Fill picked, Pylon first finds the black bars that are part of the "
+                                  "picture itself (like Auto), then crops the rest of the picture to that shape")
+        self.crop_bars.setChecked(bool(self.store.setting("crop_bars_first")))
+        self.crop_bars.toggled.connect(self._crop_bars_toggled)
+        lay.addWidget(self.crop_bars)
         self.refresh_ratio_rows()
         self.aspect.select("")
         self.crop.select("")
@@ -664,6 +761,7 @@ class SettingsSidebar(QWidget):
         self.sharpen.changed.connect(lambda _v: self._sharpen_timer.start())
         lay.addWidget(self.sharpen)
         lay.addWidget(muted("Makes soft or low-resolution video look crisper. Changing it restarts the video at the same spot."))
+        self._extras_video(lay)              # banding and noise
 
         lay.addWidget(section("Rotate and flip"))
         # Turning and mirroring are separate choices, so Flip H goes with 90° or 270° too (#83)
@@ -784,7 +882,9 @@ class SettingsSidebar(QWidget):
         lay.addLayout(ab)
         self.ab_label = muted("")
         lay.addWidget(self.ab_label)
+        self._extras_after_ab(lay)           # save the part as a clip, record a stream
         self.show_ab(None, None)
+        self._extras_skips(lay)
 
         lay.addWidget(section("Sleep timer"))
         self.sleep = ChipGroup([("Off", 0), ("15 min", 15), ("30 min", 30), ("45 min", 45), ("1 hour", 60),
@@ -792,7 +892,9 @@ class SettingsSidebar(QWidget):
         self.sleep.picked.connect(self.win.set_sleep_timer)
         self.sleep.select(0)
         lay.addWidget(self.sleep)
+        self._extras_sleep(lay)
         self.sleep_label = muted("")
+        self.sleep_label.hide()                  # no empty gap while no timer runs
         lay.addWidget(self.sleep_label)
 
         lay.addWidget(section("When a file ends"))
@@ -833,6 +935,7 @@ class SettingsSidebar(QWidget):
         self.ab_end.setEnabled(a is not None)
         self.ab_off.setEnabled(a is not None)
         self.ab_start.setText("Start (A)" if a is None else "Move start (A)")
+        self.refresh_record()
 
     # ---------------------------------------------------------------- discs
     def _build_disc(self, lay):
@@ -1037,6 +1140,7 @@ class SettingsSidebar(QWidget):
         self.set_sub_delay_ui(self.engine.live["sub_delay"])
         self.audio_delay.set_value(self.engine.live["audio_delay"])
         self.load_cues()
+        self.extras_on_media()
 
     def download_subtitles(self):
         from .dialogs import download_subtitle_for_current      # dialogs imports widgets that import us
@@ -1085,6 +1189,7 @@ class SettingsSidebar(QWidget):
         self.refresh_chapters()
         self.refresh_meta()
         self.load_cues()
+        self.refresh_read_aloud()
         self.refresh_disc()
 
     def tick(self):
@@ -1171,11 +1276,32 @@ class SettingsSidebar(QWidget):
             self.win.apply_preset(self.store.data["presets"].get(name, {}), live=True)
             self.win.toast(f"Preset: {name}")
 
+    def _crop_picked(self, shape):
+        """A chip in the crop row: No crop and Auto as they are; a ratio or Fill after the black bars are
+        cut off when "Cut off black bars first" is ticked (#100)."""
+        value = shape if shape in ("", AUTO_CROP) else join_crop(self.crop_bars.isChecked(), shape)
+        self.win.toast(self.win.choose_crop(value))
+
+    def _crop_bars_toggled(self, on):
+        self.store.set_setting("crop_bars_first", bool(on))
+        bars, shape = split_crop(self.engine.live["crop"])
+        if shape and bars != bool(on) and self.engine.current:
+            self.win.toast(self.win.choose_crop(join_crop(on, shape)))
+
+    def select_crop(self, value):
+        """Show a crop value in the crop row and the black bars box."""
+        bars, shape = split_crop(value)
+        self.crop.select(shape or (AUTO_CROP if bars else ""))
+        if shape:
+            self.crop_bars.blockSignals(True)
+            self.crop_bars.setChecked(bars)
+            self.crop_bars.blockSignals(False)
+
     def refresh_ratio_rows(self):
         """Show the aspect ratios and crops chosen in Preferences > Playback (#62)."""
         self.aspect.set_options([("Auto", "")] + self.store.ratio_choices("aspect"))
         # Auto cuts off black bars that are part of the picture itself (#100)
-        self.crop.set_options([("No crop", ""), ("Auto", AUTO_CROP)] + self.store.ratio_choices("crop"))
+        self.crop.set_options([("No crop", ""), ("Auto", AUTO_CROP), ("Fill", FILL_CROP)] + self.store.ratio_choices("crop"))
 
     def sync_from_engine(self):
         """Reflect engine.live in the controls (after a preset is applied)."""
@@ -1188,7 +1314,7 @@ class SettingsSidebar(QWidget):
         if L["eq"] == CUSTOM_EQ:
             self.eq_custom.set_curve(self.engine.clean_curve(L.get("eq_custom")) or self.engine.eq_preset_curve(-1))
         self.aspect.select(L["aspect"])
-        self.crop.select(L["crop"])
+        self.select_crop(L["crop"])
         self.zoom.select(L["zoom"])
         i = self.deint.findData(L["deinterlace"])
         self.deint.setCurrentIndex(max(0, i))

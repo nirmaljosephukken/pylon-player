@@ -146,7 +146,9 @@ class ABRepeat(unittest.TestCase):
         self.assertFalse(acts[1].isEnabled())           # no end before a start
         w.set_ab_point("a", 1000)
         acts = [a for a in w.build_repeat_menu().actions() if a.text()]
-        self.assertTrue(all(a.isEnabled() for a in acts))
+        clip = [a for a in acts if "clip" in a.text()]
+        self.assertTrue(all(a.isEnabled() for a in acts if a not in clip))
+        self.assertFalse(clip[0].isEnabled())           # a clip needs both ends
 
     def test_new_file_clears_the_repeat(self):
         w = self.win

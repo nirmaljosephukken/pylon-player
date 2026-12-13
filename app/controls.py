@@ -130,6 +130,7 @@ class BottomBar(OverlayWindow):
     sidebar_clicked = Signal()
     mute_clicked = Signal()
     resume_clicked = Signal()
+    skip_clicked = Signal()            # "Skip intro" while a chapter called Opening or Intro plays
     speed_clicked = Signal()
     time_clicked = Signal()            # type a time to jump to
 
@@ -176,6 +177,12 @@ class BottomBar(OverlayWindow):
         self.resume.setFocusPolicy(Qt.NoFocus)
         self.resume.clicked.connect(self.resume_clicked)
         self.resume.hide()
+        self.skip = QPushButton("Skip intro")
+        self.skip.setObjectName("ResumeChip")
+        self.skip.setCursor(Qt.PointingHandCursor)
+        self.skip.setFocusPolicy(Qt.NoFocus)
+        self.skip.clicked.connect(self.skip_clicked)
+        self.skip.hide()
 
         self.speed = QPushButton("1x")
         self.speed.setObjectName("Chip")
@@ -204,6 +211,7 @@ class BottomBar(OverlayWindow):
         row.addWidget(self.quality)
         row.addStretch(1)
         row.addWidget(self.resume)
+        row.addWidget(self.skip)
         row.addStretch(1)
         row.addWidget(self.speed)
         row.addSpacing(4)

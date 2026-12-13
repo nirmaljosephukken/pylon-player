@@ -6,7 +6,7 @@ from . import theme
 from .icons import icon
 from .library_widgets import REVEAL_LABEL, ROLE_PATH, pick_media, reveal
 from .store import QUEUE_MODES
-from .util import display_name, is_audio, is_url, pretty_title
+from .util import trash_word, display_name, is_audio, is_url, pretty_title
 
 
 class QueueMixin:
@@ -93,6 +93,7 @@ class QueueMixin:
             p = it.data(ROLE_PATH)
             if n == 1 and not is_url(p):
                 m.addAction(REVEAL_LABEL, lambda: reveal(p))
+                m.addAction(f"Move the file to the {trash_word()}", lambda: self.win.trash_path(p))
             if n == 1 and is_url(p):
                 m.addAction("Copy link", lambda: self._copy_link(p))
             m.addSeparator()

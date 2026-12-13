@@ -1,5 +1,7 @@
 """Main window: the main menu, the right-click menu and the subtitle and audio menus."""
 
+import os
+
 from PySide6.QtCore import QPoint
 from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import QMenu, QMessageBox
@@ -8,7 +10,8 @@ from . import theme, APP_VERSION
 from .dialogs import PreferencesDialog, ShortcutsDialog
 from .icons import icon
 from .stage import PAGE_AUDIO
-from .util import SPEED_PRESETS, fmt_time
+from .engine import CHANNELS
+from .util import SPEED_PRESETS, fmt_time, is_url, trash_word
 
 
 class MenusMixin:
@@ -37,6 +40,25 @@ class MenusMixin:
         self._track_actions(m, self.engine.sub_tracks(), self.engine.current_sub(), self.engine.set_sub)
         m.addSeparator()
         m.addAction(icon("plus", theme.TEXT, 16), "Add subtitles…", lambda: self.open_subtitle_dialog())
+        a = m.addAction(self.store.menu_label("Read aloud", "read_aloud"),
+                        lambda: self.do("read_aloud", key=False))       # #103
+        a.setCheckable(True)
+        a.setChecked(self.read_aloud.on())
+        k = self.store.menu_label
+        lines = m.addMenu("Lines")
+        for label, act in (("Previous line", "sub_prev_line"), ("This line again", "sub_replay_line"),
+                           ("Next line", "sub_next_line"), ("All lines…", "sub_lines")):
+            lines.addAction(k(label, act), lambda a=act: self.do(a, key=False))
+        second = m.addMenu("Second subtitles")
+        grp = QActionGroup(second)
+        for path, label in [("", "Off")] + [(p, os.path.basename(p)) for p in self.second_sub_choices()]:
+            a = second.addAction(label)
+            a.setCheckable(True)
+            a.setChecked(path == self.second_sub_path)
+            grp.addAction(a)
+            a.triggered.connect(lambda _=False, p=path: self.set_second_subs(p))
+        second.addSeparator()
+        second.addAction("Choose a file…", self.choose_second_subs)
         m.addAction(icon("tune", theme.TEXT, 16), "Timing and look…", lambda: self.open_sidebar_tab("subtitles"))
         return m
 
@@ -50,6 +72,10 @@ class MenusMixin:
         cur = self.engine.current_device()
         self._track_actions(m, [(d, desc or d or "Default") for d, desc in devs] or [("", "Default output")],
                             cur, self.engine.set_device)
+        m.addSection("Channels")
+        self._track_actions(m, [(k, label) for k, (label, _n) in CHANNELS.items()],
+                            self.store.setting("channels") or "",
+                            lambda mode: self.sidebar._channels_picked(mode) or self.sidebar.channels.select(mode))
         m.addSeparator()
         m.addAction(icon("tune", theme.TEXT, 16), "Audio settings…", lambda: self.open_sidebar_tab("audio"))
         return m
@@ -126,6 +152,9 @@ class MenusMixin:
         end.setEnabled(a is not None)
         off = m.addAction("Stop repeating" + (f"\t{key}" if b is not None else ""), lambda: self.toast(self.clear_ab()))
         off.setEnabled(a is not None)
+        m.addSeparator()
+        clip = m.addAction(self.store.menu_label("Save it as a clip", "save_clip"), lambda: self.do("save_clip", key=False))
+        clip.setEnabled(b is not None and not is_url(self.engine.current or ""))
         return m
 
     def show_subs_menu(self):
@@ -170,6 +199,7 @@ class MenusMixin:
             m.addAction(icon("subtitles", theme.TEXT, 16), "Add subtitles…", lambda: self.open_subtitle_dialog())
             m.addAction(icon("bookmark_add", theme.TEXT, 16), k("Add bookmark", "bookmark"), lambda: self.do("bookmark", key=False))
             m.addAction(icon("snapshot", theme.TEXT, 16), "Take a snapshot", lambda: self.do("snapshot", key=False))
+            m.addAction(k("Copy the picture", "copy_frame"), lambda: self.do("copy_frame", key=False))
             m.addAction(icon("close", theme.TEXT, 16), k("Close the video", "close_media"), self.close_media)
         m.addSeparator()
         m.addAction(icon("settings", theme.TEXT, 16), "Preferences…", self.show_preferences)
@@ -224,7 +254,12 @@ class MenusMixin:
                     a.setChecked(e.live["aspect"] == v)
                     grp.addAction(a)
                     a.triggered.connect(lambda _=False, v=v: (e.set_aspect(v), self.sidebar.aspect.select(v)))
+                if not self.isFullScreen():
+                    vm.addSection("Window size")
+                    for label, f in (("50%", 0.5), ("100%", 1.0), ("200%", 2.0), ("As big as fits", 0.0)):
+                        vm.addAction(label, lambda f=f: self.say(self.size_window_to_video(f)))
                 vm.addSeparator()
+                vm.addAction(k("Copy the picture", "copy_frame"), lambda: self.do("copy_frame", key=False))
                 vm.addAction("Video settings…", lambda: self.open_sidebar_tab("video"))
             sm = m.addMenu(icon("speed", theme.TEXT, 16), "Speed")
             grp2 = QActionGroup(sm)
@@ -235,11 +270,19 @@ class MenusMixin:
                 grp2.addAction(a)
                 a.triggered.connect(lambda _=False, r=r: self.set_rate(r))
             m.addMenu(self.build_repeat_menu(m))
+            if not self.bottom.skip.isHidden() or (self.show_skips()[0] and e.time() < self.show_skips()[0]):
+                m.addAction(k("Skip intro", "skip_intro"), lambda: self.do("skip_intro", key=False))
+            if is_url(e.current):
+                m.addAction(k("Stop recording" if self.recorder.busy() else "Record the stream", "record"),
+                            lambda: self.do("record", key=False))
             m.addMenu(self.build_cast_menu(m))
             m.addSeparator()
             m.addAction(icon("bookmark_add", theme.TEXT, 16), k("Add bookmark", "bookmark"), lambda: self.do("bookmark", key=False))
             if video:
                 m.addAction(icon("snapshot", theme.TEXT, 16), "Take a snapshot", lambda: self.do("snapshot", key=False))
+            if not is_url(e.current) and not e.is_disc():
+                m.addAction(icon("trash", theme.TEXT, 16), k(f"Move the file to the {trash_word()}", "trash"),
+                            lambda: self.do("trash", key=False))
             m.addSeparator()
         m.addAction(icon("sidebar_left", theme.TEXT, 16), k("Library and queue", "library"), lambda: self.toggle_library())
         m.addAction(icon("sidebar_right", theme.TEXT, 16), k("Settings panel", "sidebar"), lambda: self.toggle_sidebar())

@@ -46,6 +46,15 @@ def info_label(text, tip):
     return w
 
 
+def indented(widget, left=24):
+    """A setting that belongs to the one above it, set in under it."""
+    w = QWidget()
+    lay = QHBoxLayout(w)
+    lay.setContentsMargins(left, 0, 0, 0)
+    lay.addWidget(widget)
+    return w
+
+
 # ====================================================================== subtitles
 
 class SubtitleDialog(QDialog):
@@ -919,6 +928,27 @@ class PreferencesDialog(QDialog):
         slide.setChecked(bool(self.store.setting("animate_panels")))
         slide.toggled.connect(lambda v: self.store.set_setting("animate_panels", v))
         f.addWidget(slide)
+        fit = QCheckBox("Size the window to each video")
+        fit.setObjectName("fit_window")
+        fit.setToolTip("When a video opens in a normal window, the window takes the video's own size, made smaller "
+                       "if it wouldn't fit on the screen. Right-click the video for 50%, 100% and 200%.")
+        fit.setChecked(bool(self.store.setting("fit_window")))
+        fit.toggled.connect(lambda v: self.store.set_setting("fit_window", v))
+        f.addWidget(fit)
+        screens = QFormLayout()
+        where = QComboBox()
+        where.setObjectName("fullscreen_screen")
+        for name, label in self.win.screen_choices():
+            where.addItem(label, name)
+        saved = self.store.setting("fullscreen_screen") or ""
+        if where.findData(saved) < 0:
+            where.addItem(f"{saved} (not connected)", saved)
+        where.setCurrentIndex(max(0, where.findData(saved)))
+        where.setToolTip("With two screens: full screen always opens on this one, and the window comes back "
+                         "where it was when you leave full screen.")
+        where.currentIndexChanged.connect(lambda _i: self.store.set_setting("fullscreen_screen", where.currentData()))
+        screens.addRow("Full screen on", where)
+        f.addLayout(screens)
         simple = QCheckBox("Show simplified names in the queue")
         simple.setChecked(bool(self.store.setting("simple_queue_names")))
         simple.setToolTip("Changes displayed titles only. Hover an item to see its original path.")
@@ -929,6 +959,16 @@ class PreferencesDialog(QDialog):
         cb2.setChecked(bool(self.store.setting("seek_previews")))
         cb2.toggled.connect(self._set_previews)
         f.addWidget(cb2)
+        # #100: previews made up front for every second, and only ones that match the spot are shown
+        acc = QCheckBox("Accurate previews only")
+        acc.setToolTip("Pylon makes a preview for every second of each video in the background, and only shows one "
+                       "taken right where you point; until then you see the time and how far along it is. "
+                       "Takes a few minutes per video and about 30 MB of disk space per hour of video.")
+        acc.setChecked(bool(self.store.setting("accurate_previews")))
+        acc.setEnabled(cb2.isChecked())
+        acc.toggled.connect(self._set_accurate_previews)
+        cb2.toggled.connect(acc.setEnabled)
+        f.addWidget(indented(acc))
         f.addWidget(info_label("Waveform in the seek bar",
                                "Draws the sound's loud and quiet parts along the seek bar, so you can find the start "
                                "of a song or a scene. Pylon reads the sound in the background and keeps the result."))
@@ -1015,6 +1055,11 @@ class PreferencesDialog(QDialog):
             self.win.start_previews()
         else:
             self.win.thumbs.cancel()
+
+    def _set_accurate_previews(self, on):
+        self.store.set_setting("accurate_previews", bool(on))
+        if self.store.setting("seek_previews"):
+            self.win.restart_previews()
 
     def _set_waveform(self, mode):
         self.store.set_setting("seek_waveform", mode)

@@ -51,10 +51,39 @@ RATIOS = {
 }
 
 
+# Crop values beyond a plain ratio (#100). "auto" cuts off black bars that are part of the picture itself;
+# "fill" crops the picture to the shape of the window, so it fills it with no bars. A ratio or "fill" can
+# come after the black bars are cut off, written "auto+16:10" or "auto+fill": what's left of the picture
+# once the bars are gone is then cut to that shape (the crop chain asked for in #100).
+AUTO_CROP = "auto"
+FILL_CROP = "fill"
+CHAIN = "+"
+
+
+def split_crop(value: str) -> tuple[bool, str]:
+    """(cut off black bars first, the shape to crop to: a ratio, "fill" or "") for a crop value."""
+    value = value or ""
+    if value == AUTO_CROP:
+        return True, ""
+    if value.startswith(AUTO_CROP + CHAIN):
+        return True, value[len(AUTO_CROP + CHAIN):]
+    return False, value
+
+
+def join_crop(bars: bool, shape: str) -> str:
+    """The crop value for black bars cut off (or not), then cropped to shape."""
+    if not bars:
+        return shape or ""
+    return AUTO_CROP + CHAIN + shape if shape else AUTO_CROP
+
+
 def ratio_label(value: str) -> str:
     """The name shown for an aspect ratio or crop value, e.g. 2.21:1 for VLC's 221:100."""
-    if value == "auto":                 # the auto crop (#100)
-        return "Auto"
+    bars, shape = split_crop(value)
+    if bars:                            # the auto crop (#100), maybe followed by a shape
+        return f"No black bars, then {ratio_label(shape)}" if shape else "Auto"
+    if value == FILL_CROP:
+        return "Fill window"
     return next((label for label, v in RATIOS.values() if v == value), value)
 
 
@@ -111,6 +140,18 @@ DEFAULT_SHORTCUTS = {
     "minimize": ("Minimize the window", ""),                 # #93
     "quit": ("Quit Pylon", ""),
     "audio_only": ("Audio only (no picture)", ""),          # #95
+    "read_aloud": ("Read subtitles aloud on or off", "Shift+R"),   # #103
+    "sub_prev_line": ("Previous subtitle line", "Alt+Left"),
+    "sub_next_line": ("Next subtitle line", "Alt+Right"),
+    "sub_replay_line": ("Play this subtitle line again", "Alt+Down"),
+    "sub_lines": ("List of subtitle lines", ""),
+    "second_subs": ("Second subtitles on or off", ""),
+    "skip_intro": ("Skip the intro", ""),
+    "copy_frame": ("Copy the picture", "Ctrl+Shift+C"),
+    "save_clip": ("Save the repeated part (A–B) as a clip", ""),
+    "record": ("Record the stream on or off", ""),
+    "trash": ("Move this file to the Recycle Bin", ""),
+    "window_fit": ("Window size to the video", ""),
 }
 
 DEFAULT_SETTINGS = {
@@ -132,6 +173,7 @@ DEFAULT_SETTINGS = {
     "prev_restarts": True,      # Previous first goes back to the start when a file is past 3 s (#64)
     "aspect_choices": ["16:9", "16:10", "4:3", "21:9", "2.35:1", "1:1"],    # shown in the Video tab (#62)
     "crop_choices": ["16:9", "16:10", "4:3", "2.21:1", "2.39:1", "1:1"],
+    "crop_bars_first": False,   # a crop ratio or Fill first cuts off black bars baked into the picture (#100)
     "binge": True,              # play the next file in the folder when one ends
     "resume": "ask",            # ask | always | never
     "osd_shortcuts": True,      # show which key was pressed in on-screen messages
@@ -166,13 +208,28 @@ DEFAULT_SETTINGS = {
     "opensubtitles_key": "",    # OpenSubtitles.com API key for downloading subtitles in Pylon
     "opensubtitles_user": "",   # optional OpenSubtitles.com account, for a higher daily download limit
     "opensubtitles_password": "",
+    "read_aloud": False,        # read subtitle lines aloud with the computer's voices (#103)
+    "read_aloud_voice": "",     # "" = the computer's default voice
+    "read_aloud_rate": 100,     # % of the voice's normal speed
+    "read_aloud_volume": 100,
+    "read_aloud_skip_sounds": True,   # leave out [door slams], ♪ music ♪ and speaker names
     "lyrics": True,             # show synced .lrc lyrics next to a song when there are some
+    "channels": "",             # sound channels: "" normal, swap, left, right or mono (engine.CHANNELS)
+    "headphone_surround": False,   # surround sound placed around you in headphones
+    "replay_gain": "",          # songs (track) or albums (album) at the same loudness; "" = off
+    "deband": False,            # smooth colour banding (VLC's gradfun filter)
+    "denoise": False,           # reduce noise (VLC's hqdn3d filter)
+    "sleep_action": "pause",    # what the sleep timer does: pause, quit, sleep or shutdown
+    "sleep_fade": True,         # turn the sound down over the last minute before the sleep timer ends
+    "fit_window": False,        # size the window to each new video (not maximized or full screen)
+    "fullscreen_screen": "",    # the screen full screen goes to, by name; "" = the one the window is on
     "rtx_upscale": False,              # Windows: VLC's Super Resolution upscaling (#42)
     "sub_site_star": "",        # preferred subtitle site, starred in Find online; "" = none (#54)
     "onboarded": False,
     "vlc_dir": "",
     "desktop_entry": "",
     "seek_previews": True,      # preview pictures when hovering the seek bar
+    "accurate_previews": False, # a preview for every second, and only ones that match the pointer (#100)
     "seek_waveform": "audio",   # waveform in the seek bar: "audio" (songs), "all" (videos too) or "off"
     "theme": "dark",            # dark | black | warm | midnight | custom
     "theme_tint": "",           # colour for the custom theme
@@ -260,6 +317,7 @@ class Store(QObject):
             "listen_hidden": {},     # album key or song path -> when it was removed from Continue listening (#55)
             "presets": {},           # name -> settings dict
             "folder_preset": {},     # folder -> preset name
+            "show_skips": {},        # folder -> {"intro": ms, "credits": ms}: skipped in every file there
             "bookmarks": {},         # path -> [{t, name}]
             "playlists": {},         # name -> [paths]
             "sub_map": {},           # video path -> subtitle path
@@ -483,6 +541,32 @@ class Store(QObject):
     def set_bookmarks(self, path: str, items: list[dict]):
         self.data["bookmarks"][path] = sorted(items, key=lambda b: b["t"])
         self.save("bookmarks")
+
+    # ---------- skip intro and credits ----------
+    def show_skips(self, folder: str) -> tuple[int, int]:
+        """(intro, credits) in ms for every file in this folder: the intro ends at `intro`, the credits are
+        the last `credits` ms. 0 = none."""
+        d = self.data["show_skips"].get(folder) if folder else None
+        if not isinstance(d, dict):
+            return 0, 0
+        def ms(v):
+            return int(v) if isinstance(v, (int, float)) and v > 0 else 0
+        return ms(d.get("intro")), ms(d.get("credits"))
+
+    def set_show_skip(self, folder: str, which: str, ms: int):
+        """Set or clear (ms 0) the intro end or the credits length for a folder."""
+        if not folder or which not in ("intro", "credits"):
+            return
+        d = dict(self.data["show_skips"].get(folder) or {})
+        if ms > 0:
+            d[which] = int(ms)
+        else:
+            d.pop(which, None)
+        if d:
+            self.data["show_skips"][folder] = d
+        else:
+            self.data["show_skips"].pop(folder, None)
+        self.save("show_skips")
 
     # ---------- presets ----------
     def preset_for_folder(self, folder: str):

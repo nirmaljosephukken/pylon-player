@@ -532,8 +532,9 @@ class SeekPreview(OverlayWindow):
             self.hide()
         super().mouseReleaseEvent(e)
 
-    def show_at(self, gx: int, bottom_y: int, ms: int, img=None, min_x=None, max_x=None):
-        """Centre horizontally on gx, sitting just above bottom_y (global coordinates)."""
+    def show_at(self, gx: int, bottom_y: int, ms: int, img=None, min_x=None, max_x=None, note: str = ""):
+        """Centre horizontally on gx, sitting just above bottom_y (global coordinates). A note goes after
+        the time (how far along accurate previews are, #100)."""
         if img is not None and not img.isNull():
             dpr = self.devicePixelRatioF() or 1.0
             pm = QPixmap.fromImage(img)
@@ -549,7 +550,7 @@ class SeekPreview(OverlayWindow):
         self.timestamp = ms if img is not None and not img.isNull() else None
         self.setCursor(Qt.PointingHandCursor if self.timestamp is not None else Qt.ArrowCursor)
         self.setToolTip("Click to seek to this preview" if self.timestamp is not None else "")
-        self.time.setText(fmt_time(ms))
+        self.time.setText(f"{fmt_time(ms)}  ·  {note}" if note else fmt_time(ms))
         self.adjustSize()
         x = int(gx - self.width() / 2)
         if min_x is not None:
