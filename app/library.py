@@ -431,6 +431,7 @@ class LibraryPanel(MusicMixin, QueueMixin, QWidget):
                         lambda: self.win.open_subtitle_dialog(scope="folder", folder=os.path.dirname(path)))
             m.addAction(REVEAL_LABEL, lambda: reveal(path))
             if len(files) == 1:
+                m.addSeparator()            # away from the everyday entries: it removes the file
                 m.addAction(icon("trash", theme.TEXT, 16), f"Move to the {trash_word()}",
                             lambda: self.win.trash_path(path))
         else:
@@ -564,12 +565,13 @@ class LibraryPanel(MusicMixin, QueueMixin, QWidget):
             m.addAction("Mark as unwatched" if watched else "Mark as watched",
                         lambda: [self.store.set_watched(f, not watched) for f in files])
             m.addAction(REVEAL_LABEL, lambda: reveal(path))
-            if len(files) == 1 and os.path.isfile(path):         # not a DVD folder
-                m.addAction(icon("trash", theme.TEXT, 16), f"Move to the {trash_word()}", lambda: win.trash_path(path))
         m.addSeparator()
         m.addAction(icon("trash", theme.TEXT, 16),
                     "Remove from Recent" if len(paths) == 1 else f"Remove {len(paths)} from Recent",
                     lambda: self.remove_recent(paths))
+        if not is_url(path) and len([p for p in paths if not is_url(p)]) == 1 and os.path.isfile(path):
+            m.addSeparator()                # last, on its own: it removes the file, not just the entry
+            m.addAction(icon("trash", theme.TEXT, 16), f"Move to the {trash_word()}", lambda: win.trash_path(path))
         m.exec(self.recent_list.mapToGlobal(pos))
 
     def remove_recent(self, paths):

@@ -282,6 +282,22 @@ def _dec(b) -> str:
     return str(b)
 
 
+def _full_chapters(player) -> list[tuple[str, int]]:
+    """[(name, start_ms)] of the playing title's chapters, from libVLC. python-vlc's own
+    get_full_chapter_descriptions never frees the list libVLC hands back, which leaks memory once it's
+    asked several times a second (the Skip intro button), so this frees it."""
+    kind = ctypes.POINTER(vlc.ChapterDescription)
+    pp = kind()
+    n = vlc.libvlc_media_player_get_full_chapter_descriptions(player, -1, ctypes.byref(pp))
+    if n <= 0:
+        return []
+    arr = ctypes.cast(pp, ctypes.POINTER(kind))
+    try:
+        return [(_dec(arr[i].contents.name), int(arr[i].contents.time_offset)) for i in range(n)]
+    finally:
+        vlc.libvlc_chapter_descriptions_release(arr, n)
+
+
 MAX_SHARPEN = 1.5  # strongest sharpening the slider offers (#36)
 MAX_PITCH = 12     # semitones up or down the Pitch slider offers
 # Sound channels: libVLC's own stereo modes (set live), or VLC's mono mixer (an audio filter, so a new player)
@@ -1576,9 +1592,12 @@ class Engine(QObject):
             return []
         out = []
         try:
-            descs = self.player.get_full_chapter_descriptions(-1)
-            for i, d in enumerate(descs or []):
-                out.append((i, _dec(d.name) or f"Chapter {i + 1}", int(d.time_offset)))
+            if vlc is not None and isinstance(self.player, vlc.MediaPlayer):
+                found = _full_chapters(self.player)
+            else:
+                found = [(_dec(d.name), int(d.time_offset)) for d in self.player.get_full_chapter_descriptions(-1) or []]
+            for i, (name, start) in enumerate(found):
+                out.append((i, name or f"Chapter {i + 1}", start))
         except Exception:
             try:
                 for cid, name in self.player.video_get_chapter_description(-1) or []:

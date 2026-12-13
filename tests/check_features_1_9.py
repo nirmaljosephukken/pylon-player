@@ -693,5 +693,111 @@ class WindowFeatures(unittest.TestCase):
         dlg.close()
 
 
+# ============================================================================================ fourth review pass
+class FourthPass(unittest.TestCase):
+    def test_srt_styling_tags_are_left_out(self):
+        """{\\an8} and <i> in an SRT file don't show in the second subtitles or the All lines window."""
+        from app.util import parse_subtitles
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "x.srt"
+            f.write_text("1\n00:00:01,000 --> 00:00:03,000\n{\\an8}<i>Up here</i>\n\n"
+                         "2\n00:00:04,000 --> 00:00:05,000\nA {brace} stays\n")
+            self.assertEqual([t for *_x, t in parse_subtitles(str(f))], ["Up here", "A {brace} stays"])
+
+    @unittest.skipIf(REAL_VLC is None, "needs VLC")
+    def test_chapters_are_read_without_leaking(self):
+        """The Skip intro button asks for the chapters four times a second; python-vlc's own call never frees
+        them, so the engine reads them itself and frees the list."""
+        import resource
+        import shutil
+        import subprocess
+        if not shutil.which("ffmpeg"):
+            self.skipTest("needs ffmpeg to make a video")
+        with tempfile.TemporaryDirectory() as d:
+            meta = Path(d) / "meta.txt"
+            meta.write_text(";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=4000\ntitle=Opening\n"
+                            "[CHAPTER]\nTIMEBASE=1/1000\nSTART=4000\nEND=8000\ntitle=Part A\n")
+            src = Path(d) / "ch.mkv"
+            subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-t", "8", "-i",
+                            "testsrc=size=160x120:rate=10", "-i", str(meta), "-map", "0", "-map_metadata", "1",
+                            "-map_chapters", "1", str(src)], check=True)
+            inst = REAL_VLC.Instance(["--vout=dummy", "--aout=dummy", "--quiet"])
+            player = inst.media_player_new()
+            player.set_media(inst.media_new_path(str(src)))
+            player.play()
+            try:
+                end = time.monotonic() + 10
+                while player.get_chapter_count() < 2 and time.monotonic() < end:
+                    wait(100)
+
+                class Fake(Engine):
+                    ok = True
+                e = Fake.__new__(Fake)
+                e.player = player
+                with patch.object(engine, "vlc", REAL_VLC):
+                    self.assertEqual([(i, n.strip(), t) for i, n, t in e.chapters()], [(0, "Opening", 0), (1, "Part A", 4000)])
+                    before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+                    for _ in range(30_000):
+                        e.chapters()
+                    grown = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss - before
+                self.assertLess(grown, 2500, "KB")      # python-vlc's own call grows about 5,000 KB here
+            finally:
+                player.stop()
+                player.release()
+                inst.release()
+
+
+class TrashInMenus(unittest.TestCase):
+    """Move to the Trash removes the file itself, so in every list's menu it has a group of its own, apart
+    from Remove from queue and Remove from Recent (which only forget the entry)."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.file = Path(self.temp.name) / "Episode 01.mkv"
+        self.file.write_bytes(b"x")
+        self.win = make_window(self.temp.name)
+        self.lib = self.win.library
+
+    def tearDown(self):
+        close_window(self.win)
+        self.temp.cleanup()
+
+    def menu(self, module, fn, lst):
+        from PySide6.QtWidgets import QMenu
+        shown = []
+
+        class Recording(QMenu):
+            def exec(menu, *args):
+                shown.append(menu)
+        with patch(module + ".QMenu", Recording):
+            fn(lst.visualItemRect(lst.item(0)).center())
+        return shown[0]
+
+    def alone(self, m):
+        acts = m.actions()
+        i = next(i for i, a in enumerate(acts) if a.text().startswith("Move to the"))
+        self.assertTrue(acts[i - 1].isSeparator(), [a.text() for a in acts])
+        self.assertTrue(i == len(acts) - 1 or acts[i + 1].isSeparator(), [a.text() for a in acts])
+        return [a.text() for a in acts]
+
+    def test_queue_and_recent(self):
+        w = self.win
+        w.show()
+        w.toggle_library(True)
+        w.set_queue([{"path": str(self.file)}], -1)
+        wait(100)
+        self.alone(self.menu("app.library_queue", self.lib._queue_menu, self.lib.queue))
+        w.store.add_recent(str(self.file), "")
+        self.lib.refresh_recent()
+        texts = self.alone(self.menu("app.library", self.lib._recent_menu, self.lib.recent_list))
+        self.assertTrue(texts[-1].startswith("Move to the"))        # the last entry, after Remove from Recent
+        self.assertIn("Remove from Recent", texts)
+
+    def test_channels_apart_from_the_outputs(self):
+        acts = self.win.build_audio_menu().actions()
+        i = next(i for i, a in enumerate(acts) if a.text() == "Channels")
+        self.assertTrue(acts[i - 1].isSeparator())
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

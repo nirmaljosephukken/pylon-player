@@ -72,6 +72,7 @@ class MenusMixin:
         cur = self.engine.current_device()
         self._track_actions(m, [(d, desc or d or "Default") for d, desc in devs] or [("", "Default output")],
                             cur, self.engine.set_device)
+        m.addSeparator()                    # so Channels doesn't read as one more output
         ch = m.addMenu("Channels")          # a submenu: Qt's menus don't show section titles
         self._track_actions(ch, [(k, label) for k, (label, _n) in CHANNELS.items()],
                             self.store.setting("channels") or "", self.sidebar.pick_channels)

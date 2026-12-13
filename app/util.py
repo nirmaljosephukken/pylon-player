@@ -394,7 +394,8 @@ def parse_subtitles(path: str) -> list[tuple[int, int, str]]:
                 i += 1
                 body = []
                 while i < len(lines) and lines[i].strip():
-                    body.append(re.sub(r"<[^>]+>", "", lines[i]).strip())
+                    # styling tags, HTML (<i>) and ASS-style ({\an8}), which many SRT files carry
+                    body.append(re.sub(r"<[^>]+>|\{\\[^}]*\}", "", lines[i]).strip())
                     i += 1
                 cues.append((start, end, " ".join(body)))
             i += 1
