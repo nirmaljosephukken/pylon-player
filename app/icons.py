@@ -77,6 +77,7 @@ ICONS = {
     "eq": f'<path {_S} d="M6 4v16M12 4v16M18 4v16"/><rect {_F} x="4" y="13" width="4" height="2.4" rx=".6"/><rect {_F} x="10" y="7" width="4" height="2.4" rx=".6"/><rect {_F} x="16" y="15" width="4" height="2.4" rx=".6"/>',
     "rotate": f'<path {_S} d="M20 12a8 8 0 1 1-2.4-5.7M20 4v4.5h-4.5"/>',
     "snapshot": f'<path {_S} d="M4 8a1.5 1.5 0 0 1 1.5-1.5h2L9 4.5h6l1.5 2h2A1.5 1.5 0 0 1 20 8v10a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18z"/><circle {_S} cx="12" cy="13" r="3.5"/>',
+    "copy": f'<rect {_S} x="8.5" y="8.5" width="11.5" height="11.5" rx="1.8"/><path {_S} d="M15.5 5.5V5.3A1.8 1.8 0 0 0 13.7 3.5H5.3A1.8 1.8 0 0 0 3.5 5.3v8.4a1.8 1.8 0 0 0 1.8 1.8h.2"/>',
     "save": f'<path {_S} d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1z"/><path {_S} d="M8 4v5h7V4M8 20v-6h8v6"/>',
     "drag": f'<circle {_F} cx="9" cy="6" r="1.4"/><circle {_F} cx="15" cy="6" r="1.4"/><circle {_F} cx="9" cy="12" r="1.4"/><circle {_F} cx="15" cy="12" r="1.4"/><circle {_F} cx="9" cy="18" r="1.4"/><circle {_F} cx="15" cy="18" r="1.4"/>',
     # App mark: an accent tile with a striped play arrow (original design, not the VLC logo)

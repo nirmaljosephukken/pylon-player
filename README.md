@@ -165,14 +165,14 @@ Windows: install 64-bit Python 3.10+, then double-click `setup.bat` in a clone o
 | **Picture and sound presets** | Vivid, Bright, Cinema, Soft, Mono, plus sliders and **Sharpen**. VLC's equalizer presets as one-click chips. Rotate, flip, crop, zoom and aspect ratio. Crop **Auto** finds black bars built into the picture, **Fill** crops to the window's shape, and **Cut off black bars first** does both, for a 4:3 show with black sides on a 16:10 screen. |
 | **Playback** | Speed, sleep timer (including "end of this file"), queue mode, starting the queue again at the end, and media info. The sleep timer fades the sound out over the last minute and can then pause, quit Pylon, or put the computer to sleep or shut it down (with 30 seconds to cancel). |
 | **Skip intro and credits** | Mark where a show's intro ends and where its credits start once (Settings > Playback), and every file in that folder starts after the intro and moves on to the next episode at the credits. Files with a chapter called Opening or Intro get a **Skip intro** button. |
-| **Subtitle lines** | `Alt+Left` / `Alt+Right` jump to the previous or next line, `Alt+Down` says the last line again. **All lines…** lists every line with a search box; click one to go there. |
+| **Subtitle lines** | `Alt+Left` / `Alt+Right` jump to the previous or next line, `Alt+Down` plays the line on screen again. **All lines…** lists every line with a search box; click one to go there. |
 | **Two subtitles at once** | Settings > Subtitles > Second subtitles shows another subtitle file at the top of the picture, for learning a language or watching with someone. |
 | **Sound tools** | Sound channels (swap left and right, left only, right only, mono), surround sound for headphones, pitch up or down 12 semitones without changing speed, and songs at the same loudness (ReplayGain, per song or per album). Settings > Audio. |
 | **Clips and recording** | Repeat a part, then **Save as a clip** to keep just that part as a file in Videos\Pylon. **Record the stream** saves a live stream while you watch. Cuts land on the nearest key frame. |
 | **Copy the picture** | `Ctrl+Shift+C` puts the current frame on the clipboard, ready to paste. |
 | **Recycle Bin** | Right-click a file in the library, queue or video and move it to the Recycle Bin (Trash on Linux and macOS), so you can tidy up after watching. |
 | **Window and screens** | Right-click > Video > Window size: 50%, 100%, 200% of the video or as big as fits. Preferences > Interface can size the window to each video and choose which monitor full screen uses. |
-| **Taskbar** | On Windows the taskbar button shows how far into the file you are, and its preview has previous, play/pause and next buttons. |
+| **Taskbar** | On Windows the taskbar button shows how far into the file you are, and its preview has previous, play/pause and next buttons (with Media keys on in Preferences > Playback). |
 | **Cleaner picture** | Settings > Video: **Smooth colour banding** for skies and dark scenes, **Reduce noise** for grainy or old video. |
 | **Music** | Songs from your library folders, sorted by **artist, album and song**, with cover art from the files. Open an album and press Play, or double-click any song. **Shuffle all** plays everything in the view in a random order, and you can sort by Recently played or Most played. |
 | **Library** | Opens from the folder name in the top bar without leaving the video. Back, forward, up, address bar, search, sorting (including unwatched first), pins, recent files, playlists and streams. |
@@ -211,7 +211,7 @@ Windows: install 64-bit Python 3.10+, then double-click `setup.bat` in a clone o
 | A / C | Next aspect ratio / crop |
 | Shift+R | Read subtitles aloud on or off |
 | Alt+Left / Alt+Right | Previous / next subtitle line |
-| Alt+Down | Last subtitle line again |
+| Alt+Down | Play the subtitle line again |
 | Ctrl+Shift+C | Copy the picture |
 | Ctrl+B | Bookmark |
 | Ctrl+L / Ctrl+T / Ctrl+Q | Library, settings sidebar, queue |

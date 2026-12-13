@@ -323,6 +323,20 @@ def match_subtitle(video: str, candidates: list[str], level: str = "episode") ->
     return best
 
 
+def subtitles_for(video: str, candidates: list[str]) -> list[str]:
+    """The candidates that go with this video: named after it or after its episode (S01E03), and files with
+    no episode in their name (Subs/English.srt next to a film). Other episodes' files in a shared Subs
+    folder are left out."""
+    ep = episode_key(Path(video).stem)
+    out = []
+    for c in candidates:
+        if match_subtitle(video, [c], "starts" if ep is None else "episode"):
+            out.append(c)
+        elif episode_key(Path(c).stem) is None:
+            out.append(c)
+    return out
+
+
 def auto_match_folder(videos: list[str], subs: list[str]) -> dict[str, str | None]:
     """Pair each video with its best subtitle from a pool of subtitle files."""
     out = {}

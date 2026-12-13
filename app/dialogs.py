@@ -1111,7 +1111,9 @@ class PreferencesDialog(QDialog):
         keys = QCheckBox("Media keys and the system's media controls")
         keys.setObjectName("media_controls")
         keys.setToolTip("Play/pause, next and previous keys on your keyboard or headphones, and the media "
-                        "controls of Windows and Linux desktops, work even while Pylon isn't in front.")
+                        "controls of Windows and Linux desktops, work even while Pylon isn't in front. On Windows "
+                        "this also shows the progress on Pylon's taskbar button, with previous, play and next "
+                        "buttons under its preview.")
         keys.setChecked(bool(self.store.setting("media_controls")))
         keys.toggled.connect(self._set_media_controls)
         f.addWidget(keys)
@@ -1153,8 +1155,10 @@ class PreferencesDialog(QDialog):
         self.store.set_setting("media_controls", on)
         if on:
             self.win.media_keys.start(int(self.win.winId()))     # shows what's playing right away
+            self.win.taskbar.start(int(self.win.winId()))        # Windows: progress and taskbar buttons
         else:
             self.win.media_keys.stop()
+            self.win.taskbar.close()
 
     def _set_lyrics(self, on):
         self.store.set_setting("lyrics", on)

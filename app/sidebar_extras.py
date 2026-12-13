@@ -45,12 +45,15 @@ class SidebarExtrasMixin:
         win = self.win
         lay.addWidget(section("Lines"))
         row, (self.line_prev, self.line_again, self.line_next) = _buttons(
-            ("Previous", "Go to the previous subtitle line (Alt+Left)", lambda: win.do("sub_prev_line", key=False),
+            ("Previous", "", lambda: win.do("sub_prev_line", key=False),
              "chevron_left"),
-            ("Again", "Play this line again (Alt+Down)", lambda: win.do("sub_replay_line", key=False), "repeat_one"),
-            ("Next", "Go to the next subtitle line (Alt+Right)", lambda: win.do("sub_next_line", key=False),
+            ("Again", "", lambda: win.do("sub_replay_line", key=False), "repeat_one"),
+            ("Next", "", lambda: win.do("sub_next_line", key=False),
              "chevron_right"))
         self.line_next.setLayoutDirection(Qt.RightToLeft)      # the arrow after the word
+        self._line_tips = {self.line_prev: ("Go to the previous subtitle line", "sub_prev_line"),
+                           self.line_again: ("Play this line again", "sub_replay_line"),
+                           self.line_next: ("Go to the next subtitle line", "sub_next_line")}
         lay.addLayout(row)
         self.line_list = QPushButton("All lines…")
         self.line_list.setToolTip("Every line of the subtitle file, with a search box. Click one to go there.")
@@ -71,6 +74,9 @@ class SidebarExtrasMixin:
         has_file = bool(subtitle_file(e)) if e.current else False
         for b in (self.line_prev, self.line_again, self.line_next, self.line_list):
             b.setEnabled(has_file)
+        for b, (tip, action) in self._line_tips.items():          # the keys as they are set now
+            key = self.store.shortcut(action)
+            b.setToolTip(f"{tip} ({key})" if key else tip)
         c = self.second_combo
         c.blockSignals(True)
         c.clear()

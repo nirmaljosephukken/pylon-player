@@ -194,6 +194,10 @@ class SubtitleLinesDialog(QDialog):
         lay.addWidget(self.search)
         self.list = QListWidget()
         self.list.setWordWrap(True)
+        font = self.list.font()
+        if hasattr(font, "setFeature") and hasattr(QFont, "Tag"):    # digits of one width, so times line up (Qt 6.7+)
+            font.setFeature(QFont.Tag("tnum"), 1)
+            self.list.setFont(font)
         for a, _b, text in cues:
             flat = text.replace("\n", " ").replace("\\N", " ")
             item = QListWidgetItem(f"{fmt_time(a)}   {flat}")

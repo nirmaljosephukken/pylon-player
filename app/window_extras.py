@@ -10,14 +10,15 @@ import tempfile
 import time
 
 from PySide6.QtCore import QFile, QPoint, QRect, Qt, QTimer
-from PySide6.QtGui import QGuiApplication, QImage
+from PySide6.QtGui import QGuiApplication, QIcon, QImage
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from .clips import Recorder, clip_prefix, clips_dir
 from .stage import PAGE_AUDIO, PAGE_VIDEO
 from .sub_lines import CueCache, SecondSubtitle, SubtitleLinesDialog, line_target, subtitle_file, text_at
 from .taskbar import Taskbar
-from .util import SUB_EXTS, display_name, find_subtitle_candidates, fmt_time, is_url, short_path, trash_word
+from .util import (SUB_EXTS, display_name, find_subtitle_candidates, fmt_time, is_url, natural_key, short_path,
+                   subtitles_for, trash_word)
 
 INTRO_CHAPTER = re.compile(r"^\s*(op|opening|intro|introduction|opening credits|title sequence)\b", re.I)
 CREDITS_MIN_LEFT_MS = 10_000   # a file must be longer than its credits by this much before they're skipped
@@ -85,6 +86,7 @@ class ExtrasMixin:
         self._fitted_for = None            # the file the window was last sized to
         self._fs_back = None               # the window's place before full screen on another screen
         self._power_box = None
+        self._lines_dlg = None             # the open list of subtitle lines, if any
         self.clipper = Recorder(self)
         self.clipper.finished.connect(lambda f: self.toast(f"Clip saved to {short_path(os.path.dirname(f))}"))
         self.clipper.failed.connect(lambda why: self.toast(f"Couldn't save the clip: {why}"))
@@ -124,6 +126,8 @@ class ExtrasMixin:
         self.second_sub.hide()
         self._credits_done = None
         self.bottom.skip.hide()
+        if self._lines_dlg is not None:     # its lines belong to the file that was playing
+            self._lines_dlg.close()
 
     # ================================================================ skip intro and credits
     def show_skips(self) -> tuple[int, int]:
@@ -230,9 +234,13 @@ class ExtrasMixin:
         if not cues:
             self.toast("The list of lines needs a subtitle file (added, downloaded, or next to the video)")
             return
+        if self._lines_dlg is not None:
+            self._lines_dlg.close()
         dlg = SubtitleLinesDialog(self, path, cues)
         dlg.jump.connect(self.engine.seek)
         dlg.setAttribute(Qt.WA_DeleteOnClose)
+        dlg.destroyed.connect(lambda *_: setattr(self, "_lines_dlg", None))
+        self._lines_dlg = dlg
         dlg.show()
 
     # ================================================================ a second subtitle file
@@ -241,7 +249,9 @@ class ExtrasMixin:
         cur = self.engine.current
         if not cur or is_url(cur):
             return []
-        files = [p for p in find_subtitle_candidates(cur) if os.path.isfile(p)]
+        # only this video's own files, not the other episodes' in a shared Subs folder
+        files = sorted((p for p in subtitles_for(cur, find_subtitle_candidates(cur)) if os.path.isfile(p)),
+                       key=lambda p: natural_key(os.path.basename(p)))
         files += [p for p in self.engine.extra_subs if p not in files and not is_url(p) and os.path.isfile(p)]
         return files
 
@@ -384,9 +394,9 @@ class ExtrasMixin:
     def toggle_record(self):
         e = self.engine
         if self.recorder.busy():
-            self.recorder.stop()
+            self.recorder.stop()            # its finished or failed message says where it went
             self.sidebar.refresh_record()
-            return "Recording stopped"
+            return None
         if not e.current or not is_url(e.current):
             return "Recording is for streams; for a file, save a part as a clip"
         title = e.current_title or display_name(e.current)
@@ -501,8 +511,8 @@ class ExtrasMixin:
             self.sidebar.set_sleep_text("")
             self.sleep_timer_ended()
             return
-        if self.store.setting("sleep_fade") and left < FADE_S:
-            self.engine.set_fade(left / FADE_S)
+        # the fade, or back to the full volume if it was turned off during the last minute
+        self.engine.set_fade(left / FADE_S if self.store.setting("sleep_fade") and left < FADE_S else 1.0)
         verb = SLEEP_ACTIONS.get(self.store.setting("sleep_action"), SLEEP_ACTIONS["pause"])[1]
         self.sidebar.set_sleep_text(f"{verb} in {fmt_time(left * 1000)}")
 
@@ -525,11 +535,13 @@ class ExtrasMixin:
         word = "sleep" if action == "sleep" else "shut down"
         box = QMessageBox(QMessageBox.NoIcon, "Sleep timer", "", QMessageBox.Cancel, self)
         box.setWindowModality(Qt.NonModal)
+        box.button(QMessageBox.Cancel).setIcon(QIcon())      # plain, like Pylon's other boxes
         left = [POWER_WAIT_S]
 
         def tick():
             if left[0] <= 0:
                 timer.stop()
+                box.rejected.disconnect()       # it closes because the time is up, not because of Cancel
                 box.done(0)
                 self._power_box = None
                 self.do_power(action)

@@ -198,7 +198,8 @@ class MenusMixin:
             m.addAction(icon("subtitles", theme.TEXT, 16), "Add subtitles…", lambda: self.open_subtitle_dialog())
             m.addAction(icon("bookmark_add", theme.TEXT, 16), k("Add bookmark", "bookmark"), lambda: self.do("bookmark", key=False))
             m.addAction(icon("snapshot", theme.TEXT, 16), "Take a snapshot", lambda: self.do("snapshot", key=False))
-            m.addAction(k("Copy the picture", "copy_frame"), lambda: self.do("copy_frame", key=False))
+            m.addAction(icon("copy", theme.TEXT, 16), k("Copy the picture", "copy_frame"),
+                        lambda: self.do("copy_frame", key=False))
             m.addAction(icon("close", theme.TEXT, 16), k("Close the video", "close_media"), self.close_media)
         m.addSeparator()
         m.addAction(icon("settings", theme.TEXT, 16), "Preferences…", self.show_preferences)
@@ -279,8 +280,10 @@ class MenusMixin:
             m.addAction(icon("bookmark_add", theme.TEXT, 16), k("Add bookmark", "bookmark"), lambda: self.do("bookmark", key=False))
             if video:
                 m.addAction(icon("snapshot", theme.TEXT, 16), "Take a snapshot", lambda: self.do("snapshot", key=False))
-                m.addAction(k("Copy the picture", "copy_frame"), lambda: self.do("copy_frame", key=False))
+                m.addAction(icon("copy", theme.TEXT, 16), k("Copy the picture", "copy_frame"),
+                            lambda: self.do("copy_frame", key=False))
             if not is_url(e.current) and not e.is_disc():
+                m.addSeparator()            # away from the everyday entries: it removes the file
                 m.addAction(icon("trash", theme.TEXT, 16), k(f"Move to the {trash_word()}", "trash"),
                             lambda: self.do("trash", key=False))
             m.addSeparator()

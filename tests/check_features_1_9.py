@@ -19,7 +19,7 @@ from unittest.mock import PropertyMock, patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 from app import engine
 REAL_VLC = engine.vlc
 engine.vlc = None
@@ -216,6 +216,39 @@ class Taskbars(unittest.TestCase):
         self.assertEqual(t._shown[:3], (taskbar.TBPF_PAUSED, 517, 1000))
         t.close()
         w.close()
+
+    def test_buttons_are_added_once_and_hidden_when_turned_off(self):
+        """Windows only lets a window add its taskbar buttons once: turning the setting off hides them, and
+        on again shows them with an update (faked COM, so it runs everywhere)."""
+        import ctypes
+        calls = []
+
+        class Com:
+            RELEASE = 2
+
+            @staticmethod
+            def call(_ptr, slot, _argtypes, *args):
+                if slot in (taskbar.ADD_BUTTONS, taskbar.UPDATE_BUTTONS):
+                    flags = args[2]._obj[0].dwFlags
+                    calls.append((slot, flags))
+                else:
+                    calls.append((slot,))
+                return 0
+        t = Taskbar()
+        t.ct, t.com, t.hwnd, t.ptr = ctypes, Com, 4242, object()
+        t._hicon = lambda name: 0
+        taskbar._HAS_BUTTONS.discard(4242)
+        t._add_buttons()
+        self.assertEqual(calls[-1][0], taskbar.ADD_BUTTONS)
+        t.close()
+        self.assertIn((taskbar.UPDATE_BUTTONS, taskbar.THBF_HIDDEN), calls)
+        self.assertIsNone(t.ptr)
+        t.ptr = object()                      # turned on again
+        t._add_buttons()
+        self.assertEqual(calls[-1], (taskbar.UPDATE_BUTTONS, taskbar.THBF_DISABLED))
+        self.assertEqual([c[0] for c in calls].count(taskbar.ADD_BUTTONS), 1)
+        t.ptr = None
+        taskbar._HAS_BUTTONS.discard(4242)
 
     def test_icons_are_png(self):
         self.assertTrue(taskbar.icon_png("play").startswith(b"\x89PNG"))
@@ -440,6 +473,30 @@ class WindowFeatures(unittest.TestCase):
         self.assertFalse(w.second_sub.isVisible())
         w.toggle_second_subs()
         self.assertEqual(w.second_sub_path, "")
+        # the line list follows the file: one list at a time, closed when another file starts
+        w.show_sub_lines()
+        w.show_sub_lines()
+        wait(50)
+        dlgs = [c for c in w.children() if c.__class__.__name__ == "SubtitleLinesDialog" and c.isVisible()]
+        self.assertEqual(len(dlgs), 1)
+        w._extras_new_media()
+        wait(50)
+        self.assertIsNone(w._lines_dlg)
+        # other episodes' files in a shared Subs folder aren't offered as second subtitles
+        subs = self.dir / "Subs"
+        subs.mkdir()
+        for name in ("Show S01E02.en.srt", "Show S01E01.en.srt", "English.srt"):
+            (subs / name).write_text(SRT)
+        ep = self.dir / "Show S01E01.mkv"
+        ep.write_bytes(b"x")
+        e.current = str(ep)
+        names = [os.path.basename(p) for p in w.second_sub_choices()]
+        self.assertIn("Show S01E01.en.srt", names)
+        self.assertIn("English.srt", names)
+        self.assertNotIn("Show S01E02.en.srt", names)
+        e.current = str(self.film)
+        import shutil
+        shutil.rmtree(subs)
         # no subtitle file: says so
         self.srt.unlink()
         self.ja.unlink()
@@ -512,7 +569,7 @@ class WindowFeatures(unittest.TestCase):
         self.assertIn(":http-referrer=https://x.test/", rec[0])
         self.assertEqual(w.sidebar.record_btn.text(), "Stop recording")
         w.recorder.stop = lambda: rec.clear()
-        self.assertEqual(w.toggle_record(), "Recording stopped")
+        self.assertIsNone(w.toggle_record())      # the recorder's own "Recording saved to …" stays up
         self.assertEqual(w.sidebar.record_btn.text(), "Record stream")
 
     def test_window_size_and_full_screen_screen(self):
@@ -562,6 +619,24 @@ class WindowFeatures(unittest.TestCase):
         wait(50)
         self.assertEqual(done, [])
         self.assertTrue(any(t.startswith("Sleep timer: won't") for t in self.toasts))
+        # when the countdown runs out it goes ahead, without saying it won't
+        self.toasts.clear()
+        with patch.object(window_extras, "POWER_WAIT_S", 1):
+            w.sleep_timer_ended()
+            self.assertEqual(w._power_box.button(QMessageBox.Cancel).icon().isNull(), True)
+            wait(2300)
+        self.assertEqual(len(done), 1)
+        self.assertIsNone(w._power_box)
+        self.assertFalse(any("won't" in t for t in self.toasts), self.toasts)
+        # fading turned off during the last minute: the full volume comes back
+        w.set_sleep_timer(15)
+        w._sleep_tick(w._sleep_deadline - 30)
+        self.assertLess(fades[-1], 1.0)
+        w.store.set_setting("sleep_fade", False)
+        w._sleep_tick(w._sleep_deadline - 29)
+        self.assertEqual(fades[-1], 1.0)
+        w.store.set_setting("sleep_fade", True)
+        w.set_sleep_timer(0)
         # the panel's choice
         i = w.sidebar.sleep_action.findData("pause")
         w.sidebar.sleep_action.activated.emit(i)

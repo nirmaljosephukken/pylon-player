@@ -15,10 +15,13 @@ IID_TASKBAR3 = "{EA1AFB91-9E28-4B86-90E9-9E9F8A5EEFAF}"
 HR_INIT, SET_PROGRESS_VALUE, SET_PROGRESS_STATE, ADD_BUTTONS, UPDATE_BUTTONS = 3, 9, 10, 15, 16
 TBPF_NOPROGRESS, TBPF_NORMAL, TBPF_PAUSED = 0, 2, 8
 THB_ICON, THB_TOOLTIP, THB_FLAGS = 2, 4, 8
-THBF_ENABLED, THBF_DISABLED = 0, 1
+THBF_ENABLED, THBF_DISABLED, THBF_HIDDEN = 0, 1, 8
 WM_COMMAND, THBN_CLICKED = 0x0111, 0x1800
 BUTTONS = (("prev", "Previous"), ("toggle", "Play"), ("next", "Next"))
 BUTTON_BASE = 0x5100           # our buttons' ids, out of the way of anything else
+# Windows lets a window add its taskbar buttons once; after that they can only be changed or hidden.
+# The windows that have them, so turning the setting off and on again shows them instead of adding.
+_HAS_BUTTONS = set()
 
 
 def icon_png(name: str, size: int = 32) -> bytes:
@@ -108,7 +111,7 @@ class Taskbar(QObject):
             self._icons[name] = user32.CreateIconFromResourceEx(data, len(data), 1, 0x00030000, 32, 32, 0)
         return self._icons[name]
 
-    def _buttons(self, playing: bool, has_media: bool):
+    def _buttons(self, playing: bool, has_media: bool, hidden: bool = False):
         ct = self.ct
 
         class THUMBBUTTON(ct.Structure):
@@ -121,7 +124,7 @@ class Taskbar(QObject):
             arr[i].iId = BUTTON_BASE + i
             arr[i].hIcon = self._hicon(name)
             arr[i].szTip = "Pause" if key == "toggle" and playing else tip
-            arr[i].dwFlags = THBF_ENABLED if has_media else THBF_DISABLED
+            arr[i].dwFlags = THBF_HIDDEN if hidden else (THBF_ENABLED if has_media else THBF_DISABLED)
         return arr
 
     def _add_buttons(self):
@@ -129,9 +132,12 @@ class Taskbar(QObject):
             return
         playing, has_media = (self._shown or (0, 0, 0, False, False))[3:]
         arr = self._buttons(playing, has_media)
-        hr = self._call(ADD_BUTTONS, (self.ct.c_void_p, self.ct.c_uint, self.ct.c_void_p),
+        slot = UPDATE_BUTTONS if self.hwnd in _HAS_BUTTONS else ADD_BUTTONS
+        hr = self._call(slot, (self.ct.c_void_p, self.ct.c_uint, self.ct.c_void_p),
                         self.hwnd, len(arr), self.ct.byref(arr))
         self._added = hr >= 0
+        if self._added:
+            _HAS_BUTTONS.add(self.hwnd)
         self._shown = None         # send the progress again too
 
     def _native(self, address: int):
@@ -140,6 +146,7 @@ class Taskbar(QObject):
         if int(msg.hWnd or 0) != self.hwnd:
             return
         if msg.message == self._created_msg and self._created_msg:
+            _HAS_BUTTONS.discard(self.hwnd)     # a new taskbar button has none yet
             self._add_buttons()     # Explorer restarted, or the button was made after we started
         elif msg.message == WM_COMMAND and (msg.wParam >> 16) & 0xFFFF == THBN_CLICKED:
             i = (msg.wParam & 0xFFFF) - BUTTON_BASE
@@ -176,11 +183,18 @@ class Taskbar(QObject):
             self._filter = None
         if self.ptr is not None:
             try:
-                self._call(SET_PROGRESS_STATE, (self.ct.c_void_p, self.ct.c_int), self.hwnd, TBPF_NOPROGRESS)
+                ct = self.ct
+                self._call(SET_PROGRESS_STATE, (ct.c_void_p, ct.c_int), self.hwnd, TBPF_NOPROGRESS)
+                if self._added:                     # buttons can't be taken away, only hidden
+                    arr = self._buttons(False, False, hidden=True)
+                    self._call(UPDATE_BUTTONS, (ct.c_void_p, ct.c_uint, ct.c_void_p), self.hwnd, len(arr),
+                               ct.byref(arr))
                 self._call(self.com.RELEASE, ())
             except Exception:
                 pass
             self.ptr = None
+        self._added = False
+        self._shown = None
         for h in self._icons.values():
             try:
                 self.ct.windll.user32.DestroyIcon(self.ct.c_void_p(h))
