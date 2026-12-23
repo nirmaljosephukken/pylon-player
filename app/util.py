@@ -9,7 +9,7 @@ from urllib.parse import unquote, urlparse
 VIDEO_EXTS = {".mkv", ".mp4", ".avi", ".mov", ".wmv", ".flv", ".webm", ".m4v", ".mpg", ".mpeg",
               ".ts", ".m2ts", ".mts", ".3gp", ".ogv", ".vob", ".divx", ".rmvb", ".asf", ".f4v", ".iso"}
 AUDIO_EXTS = {".mp3", ".flac", ".wav", ".m4a", ".aac", ".ogg", ".opus", ".wma", ".aiff",
-              ".ape", ".mka", ".dts", ".ac3"}     # ALAC lives in .m4a
+              ".ape", ".mka", ".dts", ".ac3", ".m4b"}     # ALAC lives in .m4a; .m4b is an audiobook
 SUB_EXTS = {".srt", ".ass", ".ssa", ".vtt", ".sub", ".idx", ".smi", ".txt"}   # files you can load as subtitles
 # Files picked up next to a video automatically: not .txt (too many notes and readmes) or .idx (needs its .sub)
 SUB_SIDECAR_EXTS = SUB_EXTS - {".txt", ".idx"}
@@ -30,7 +30,7 @@ MIME_TYPES = {
     ".aac": "audio/aac", ".ac3": "audio/ac3", ".aiff": "audio/x-aiff", ".ape": "audio/x-ape",
     ".dts": "audio/vnd.dts", ".flac": "audio/flac", ".m4a": "audio/mp4", ".mka": "audio/x-matroska",
     ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".opus": "audio/opus", ".wav": "audio/x-wav",
-    ".wma": "audio/x-ms-wma",
+    ".wma": "audio/x-ms-wma", ".m4b": "audio/x-m4b",
     ".m3u": "audio/x-mpegurl", ".m3u8": "application/vnd.apple.mpegurl", ".pls": "audio/x-scpls",
     ".xspf": "application/xspf+xml",
 }

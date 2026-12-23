@@ -382,6 +382,7 @@ class Engine(QObject):
         self._boost_gen = 0            # which hold a release timer belongs to, so an old one can't end a new hold
         self.leveller = Leveller()     # night mode: the current file's loudness, and the gain it is playing at
         self.url_options: dict[str, list[str]] = {}   # VLC options a link came with, e.g. its referrer (#91)
+        self.resolved: dict[str, str] = {}   # a page link -> the stream Pylon looked up for it (Dailymotion, #102)
         self._user_volume = None       # the volume you set, while night mode plays VLC at another
         self._held_ms = None           # position shown while a media is opened paused
         self._settle = None            # reopening paused: where to return once it plays (#36)
@@ -644,7 +645,7 @@ class Engine(QObject):
         self.current_title = title
         disc = is_disc(target)
         if is_url(target) or disc_mrl(target) != target:
-            media = self.instance.media_new(disc_mrl(target))
+            media = self.instance.media_new(self.resolved.get(target) or disc_mrl(target))
         else:
             media = self.instance.media_new_path(target)
         for opt in self.media_options(target):

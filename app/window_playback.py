@@ -395,6 +395,8 @@ class PlaybackMixin:
         if not self.engine.ok:
             self._vlc_missing()
             return
+        if self.resolve_first(path, start_ms, title):     # a Dailymotion link: its stream is looked up first (#102)
+            return
         self._save_position()
         e = self.engine
         self._resume_until = 0.0
@@ -446,6 +448,7 @@ class PlaybackMixin:
                 self.sidebar.sync_from_engine()
         if preset:
             self.apply_preset(preset, live=False)
+        self.folder_speed_on_open(folder, preset)        # "Use this speed for this folder" (1.9.1)
 
         # subtitles we know about
         subs = []
@@ -779,6 +782,7 @@ class PlaybackMixin:
 
     def _on_ended(self):
         e = self.engine
+        self.bin_when_finished(e.current)     # opt-in: a finished file goes to the Recycle Bin (#107)
         if e.current and not is_url(e.current) and self.store.setting("remember_history"):
             ln = e.length()                   # a stream has no place to come back to (M2)
             self.store.set_position(e.current, ln, ln)
@@ -795,7 +799,7 @@ class PlaybackMixin:
             else:
                 self.play_path(e.current, start_ms=0)
             return
-        if self.queue_mode == "none" or not self.play_next():
+        if self.queue_mode == "none" or self.stop_after_this(e.current) or not self.play_next():
             self.bottom.set_playing(False)
             self._poke(4)
 
@@ -823,6 +827,7 @@ class PlaybackMixin:
         if self.stage.currentIndex() == PAGE_AUDIO:
             self.now_playing.set_time(e.time())
         e.night_tick()
+        self._upnext_tick()
         if self.sidebar.isVisible():
             self.sidebar.tick()
         if e.is_disc():

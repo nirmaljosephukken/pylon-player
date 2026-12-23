@@ -41,7 +41,7 @@ class Names(unittest.TestCase):
         self.win.show()
         wait(100)
         self.film = str(self.dir / "Movie.Name.2019.1080p.BluRay.mkv")
-        open(self.film, "w").close()
+        open(self.film, "w", encoding="utf-8").close()
         self.store.data["streams"] = [
             {"name": "HBO Hits", "url": SAVED},
             {"name": "My channels", "url": str(self.dir / "list.m3u"),

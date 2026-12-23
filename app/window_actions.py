@@ -41,6 +41,10 @@ class ActionsMixin:
     def do(self, action: str, key: bool = True):
         """Run a named action (a shortcut, a menu entry, a button) and show what it did."""
         e = self.engine
+        fw = QApplication.focusWidget()
+        if action in ("fullscreen_enter", "play_pause") and hasattr(fw, "activate_by_key") and fw.isVisible():
+            fw.activate_by_key()             # a Home card that Tab reached opens with Enter or Space (1.9.1)
+            return
         if action in self.MENU_KEYS and e.in_menu() and not self._typing(action):
             e.navigate(self.MENU_KEYS[action])
             self._poke(1)
@@ -109,6 +113,7 @@ class ActionsMixin:
             "audio_only": lambda _a: self.set_audio_only(not self.store.setting("audio_only")),
             "read_aloud": lambda _a: self.set_read_aloud(not self.read_aloud.on()),
             **self._extra_actions(quiet),       # window_extras.py
+            **self._more_actions(quiet),        # window_more.py
         }
 
     def _act_play_pause(self, _a):
@@ -131,7 +136,7 @@ class ActionsMixin:
 
     def _act_seek(self, action):
         e = self.engine
-        delta = {"seek_fwd": 10_000, "seek_back": -10_000, "seek_fwd_long": 60_000, "seek_back_long": -60_000}[action]
+        delta = self.jump_ms(action)         # 10 s and 1 min unless changed in Preferences > Playback
         e.seek_by(delta)
         self.bottom.set_time(max(0, e.time() + delta), e.length())
         return f"{'+' if delta > 0 else '-'}{abs(delta) // 1000}s   {fmt_time(max(0, e.time() + delta))}"

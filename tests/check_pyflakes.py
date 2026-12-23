@@ -45,7 +45,7 @@ class Pyflakes(unittest.TestCase):
             self.assertEqual(problems, [], "\n".join(problems))
             return
         out = subprocess.run([sys.executable, "-m", "pyflakes", *map(str, FILES)],
-                             capture_output=True, text=True, cwd=ROOT)
+                             capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=ROOT)
         self.assertEqual(out.returncode, 0, out.stdout + out.stderr)
 
 

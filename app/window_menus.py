@@ -11,6 +11,7 @@ from .dialogs import PreferencesDialog, ShortcutsDialog
 from .icons import icon
 from .stage import PAGE_AUDIO
 from .engine import CHANNELS
+from .holiday import recap_year
 from .util import SPEED_PRESETS, fmt_time, is_url, trash_word
 
 
@@ -203,6 +204,7 @@ class MenusMixin:
                         lambda: self.do("copy_frame", key=False))
             m.addAction(icon("close", theme.TEXT, 16), k("Close the video", "close_media"), self.close_media)
         m.addSeparator()
+        m.addAction(icon("gift", theme.TEXT, 16), k(f"Your {recap_year()} in Pylon", "year_recap"), self.show_year_recap)
         m.addAction(icon("settings", theme.TEXT, 16), "Preferences…", self.show_preferences)
         if self.can_integrate_desktop():
             m.addAction(icon("plus", theme.TEXT, 16), "Add Pylon to the applications menu", self.install_desktop_entry)
@@ -269,6 +271,7 @@ class MenusMixin:
                 a.setChecked(abs(e.rate() - r) < 1e-3)
                 grp2.addAction(a)
                 a.triggered.connect(lambda _=False, r=r: self.set_rate(r))
+            self.add_folder_speed_entry(sm)
             m.addMenu(self.build_repeat_menu(m))
             intro = self.show_skips()[0]
             if not self.bottom.skip.isHidden() or (intro and e.time() < intro):
@@ -283,6 +286,9 @@ class MenusMixin:
                 m.addAction(icon("snapshot", theme.TEXT, 16), "Take a snapshot", lambda: self.do("snapshot", key=False))
                 m.addAction(icon("copy", theme.TEXT, 16), k("Copy the picture", "copy_frame"),
                             lambda: self.do("copy_frame", key=False))
+                if not is_url(e.current) and not e.is_disc():
+                    m.addAction(icon("grid", theme.TEXT, 16), k("Save a thumbnail sheet", "thumb_sheet"),
+                                lambda: self.do("thumb_sheet", key=False))
             if not is_url(e.current) and not e.is_disc():
                 m.addSeparator()            # away from the everyday entries: it removes the file
                 m.addAction(icon("trash", theme.TEXT, 16), k(f"Move to the {trash_word()}", "trash"),

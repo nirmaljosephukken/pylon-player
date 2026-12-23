@@ -13,8 +13,8 @@ PAGE_HOME, PAGE_VIDEO, PAGE_AUDIO = 0, 1, 2
 # What a mouse button over the video can do (Preferences > Controls), in the order the lists show them.
 # Right-click also has "Open menu" ("menu"), its default (#93).
 MOUSE_ACTIONS = {"none": "Disabled", "play_pause": "Play / pause", "fullscreen": "Fullscreen", "mute": "Mute",
-                 "next": "Next in queue", "prev": "Previous in queue", "seek_back": "Jump back 10s",
-                 "seek_fwd": "Jump forward 10s", "minimize": "Minimize", "quit": "Quit Pylon"}
+                 "next": "Next in queue", "prev": "Previous in queue", "seek_back": "Jump back",
+                 "seek_fwd": "Jump forward", "minimize": "Minimize", "quit": "Quit Pylon"}
 
 class VideoCanvas(QWidget):
     """The native window VLC draws into. It fills the surface, except with Super Resolution on, where

@@ -807,7 +807,7 @@ class SettingsSidebar(SidebarExtrasMixin, QWidget):
 
         lay.addWidget(section("Sleep timer"))
         self.sleep = ChipGroup([("Off", 0), ("15 min", 15), ("30 min", 30), ("45 min", 45), ("1 hour", 60),
-                                ("End of file", -1)], cols=3)
+                                ("End of file", -1), ("End of chapter", -2)], cols=3)
         self.sleep.picked.connect(self.win.set_sleep_timer)
         self.sleep.select(0)
         lay.addWidget(self.sleep)

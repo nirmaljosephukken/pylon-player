@@ -21,6 +21,7 @@ from . import theme
 from .icons import icon
 from .util import (display_name, fmt_time, is_audio, is_disc, is_dvd_folder, is_media, is_url, list_media,
                    merge_in_name_order, natural_key, norm, read_playlist, sort_key_by_name, trash_word, write_m3u)
+from .library_marks import NEW_DAYS, folder_note, folder_summary, is_new
 from .library_music import MusicMixin
 from .library_queue import QueueMixin
 from .music import folder_key
@@ -331,18 +332,22 @@ class LibraryPanel(MusicMixin, QueueMixin, QWidget):
             dirs.sort(key=lambda p: _mtime(p), reverse=not rev)
         elif kind == "watched":          # least watched first, or (reversed) watched first
             files.sort(key=lambda p: bool(pos.get(p, {}).get("watched")) != rev)
+        plays = self.store.data.get("plays", {})
         for d in dirs:
-            self._add_folder_item(d)
+            self._add_folder_item(d, note=len(dirs) <= 60)
+        now = time.time()
         for f in files:
             e = pos.get(f, {})
             watched = e.get("watched")
-            prog = ""
+            prog, new = "", False
             if not watched and e.get("len") and e.get("pos", 0) > RESUME_MIN_MS:
                 prog = f"   {fmt_time(e['pos'])} / {fmt_time(e['len'])}"
+            elif is_new(f, pos, plays, now):
+                prog, new = "   New", True     # arrived lately and not played yet (1.9.1)
             name = os.path.basename(f)
             it = QListWidgetItem(name + prog)
             ic_name = "check" if watched else ("music" if is_audio(f) else "video")
-            color = theme.FAINT if watched else (theme.accent() if f == current else theme.MUTED)
+            color = theme.FAINT if watched else (theme.accent() if f == current or new else theme.MUTED)
             it.setIcon(icon(ic_name, color, 18))
             if f == current:
                 it.setForeground(Qt.white)
@@ -353,7 +358,7 @@ class LibraryPanel(MusicMixin, QueueMixin, QWidget):
                 it.setForeground(Qt.gray)
             it.setData(ROLE_PATH, f)
             it.setData(ROLE_KIND, "file")
-            it.setToolTip(f)
+            it.setToolTip(f"{f}\nNew: arrived in the last {NEW_DAYS} days and not played yet" if new else f)
             self.lib_list.addItem(it)
         if not dirs and not files:
             it = QListWidgetItem("No media files here")
@@ -380,10 +385,13 @@ class LibraryPanel(MusicMixin, QueueMixin, QWidget):
         it.setForeground(Qt.gray)
         lst.addItem(it)
 
-    def _add_folder_item(self, path, pinned=False):
+    def _add_folder_item(self, path, pinned=False, note=False):
         dvd = is_dvd_folder(path)
+        extra = ""
+        if note and not dvd:                        # "3 of 10 watched  ·  2 new" (1.9.1)
+            extra = folder_note(*folder_summary(path, self.store.data["positions"], self.store.data.get("plays", {})))
         it = QListWidgetItem(icon("pin" if pinned else ("disc" if dvd else "folder"), theme.accent(), 18),
-                             os.path.basename(path.rstrip("\\/")) or path)
+                             (os.path.basename(path.rstrip("\\/")) or path) + extra)
         it.setData(ROLE_PATH, path)
         it.setData(ROLE_KIND, "folder")
         it.setToolTip(f"{path}\nA DVD: double-click to play it with its menu" if dvd else path)
@@ -442,6 +450,13 @@ class LibraryPanel(MusicMixin, QueueMixin, QWidget):
                         lambda: self.save_to_playlist(list_media(path), os.path.basename(os.path.normpath(path))))
             pinned = path in self.store.data["pinned"]
             m.addAction(icon("pin", theme.TEXT, 16), "Unpin" if pinned else "Pin to top", lambda: self.toggle_pin(path))
+            if not is_dvd_folder(path):
+                inside = list_media(path)
+                all_seen = bool(inside) and all(self.store.position(f).get("watched") for f in inside)
+                a = m.addAction(icon("check_all", theme.TEXT, 16),
+                                "Mark folder as unwatched" if all_seen else "Mark folder as watched",
+                                lambda: self.mark_folder(inside, not all_seen))
+                a.setEnabled(bool(inside))
             m.addAction(icon("subtitles", theme.TEXT, 16), "Add subtitles for this folder…",
                         lambda: self.win.open_subtitle_dialog(scope="folder", folder=path))
             m.addAction(REVEAL_LABEL, lambda: reveal(path))
@@ -503,6 +518,12 @@ class LibraryPanel(MusicMixin, QueueMixin, QWidget):
         self._music_stale = True
         self.refresh_library()
         self.win.home.refresh()
+
+    def mark_folder(self, files, watched: bool):
+        for f in files:
+            self.store.set_watched(f, watched)
+        self.refresh_library()
+        self.win.toast(f"Marked {len(files)} file{'s' if len(files) != 1 else ''} as {'watched' if watched else 'unwatched'}")
 
     def toggle_pin(self, path):
         pins = self.store.data["pinned"]
@@ -919,6 +940,13 @@ class LibraryPanel(MusicMixin, QueueMixin, QWidget):
         imp.clicked.connect(self._import_dialog)
         row.addWidget(imp, 1)
         lay.addLayout(row)
+        free = QPushButton("Free TV channels…")
+        free.setObjectName("free_channels")
+        free.setIcon(icon("globe", theme.TEXT, 14))
+        free.setToolTip("Add a list of free, publicly available TV channels from the iptv-org community, "
+                        "by country, category or language (#105)")
+        free.clicked.connect(lambda: self.win.add_free_channels())
+        lay.addWidget(free)
         self.st_search = QLineEdit()
         self.st_search.setPlaceholderText("Search streams")
         self.st_search.textChanged.connect(lambda _: self.refresh_streams())

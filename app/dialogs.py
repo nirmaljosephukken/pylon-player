@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QButtonGroup, QCheckBox, QComb
 
 from . import theme, APP_VERSION
 from .colour_dialog import choose_colour
+from .prefs_more import interface_more, playback_more, privacy_more
 from .icons import icon, pixmap
 from .store import (DEFAULT_SHORTCUTS, HOME_SECTIONS, MAX_VOLUMES, NETWORK_BUFFERS, QUEUE_MODES, RATIOS, START_VOLUMES,
                     STREAM_HEIGHTS)
@@ -935,6 +936,7 @@ class PreferencesDialog(QDialog):
         fit.setChecked(bool(self.store.setting("fit_window")))
         fit.toggled.connect(lambda v: self.store.set_setting("fit_window", v))
         f.addWidget(fit)
+        interface_more(self, f)          # prefs_more.py: on top, pause when minimized, snow, thumbnail sheet
         simple = QCheckBox("Show simplified names in the queue")
         simple.setChecked(bool(self.store.setting("simple_queue_names")))
         simple.setToolTip("Changes displayed titles only. Hover an item to see its original path.")
@@ -1108,6 +1110,7 @@ class PreferencesDialog(QDialog):
         prev.setChecked(bool(self.store.setting("prev_restarts")))
         prev.toggled.connect(lambda v: self.store.set_setting("prev_restarts", v))
         f.addWidget(prev)
+        playback_more(self, f)           # prefs_more.py: jump lengths, finished files to the Recycle Bin
         keys = QCheckBox("Media keys and the system's media controls")
         keys.setObjectName("media_controls")
         keys.setToolTip("Play/pause, next and previous keys on your keyboard or headphones, and the media "
@@ -1275,6 +1278,7 @@ class PreferencesDialog(QDialog):
         folder.setIcon(icon("folder", theme.TEXT, 16))
         folder.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(self.store.path))))
         f.addWidget(folder)
+        privacy_more(self, f)            # prefs_more.py: back up and restore
 
     def _set_hw_decoding(self, on: bool):
         """Applies at once, like Super Resolution: VLC restarts and carries on from the same point."""

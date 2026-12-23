@@ -51,7 +51,7 @@ class Rules(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             video = os.path.join(d, "Film.mkv")
             for name in ("Film.mkv", "Film.srt", "Film.txt", "Film.idx", "AlbumArt.JPG"):
-                open(os.path.join(d, name), "w").close()
+                open(os.path.join(d, name), "w", encoding="utf-8").close()
             found = {os.path.basename(p) for p in find_subtitle_candidates(video)}
             self.assertEqual(found, {"Film.srt"})
             self.assertEqual(os.path.basename(folder_cover(d)), "AlbumArt.JPG")

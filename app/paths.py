@@ -9,11 +9,29 @@ import os
 import sys
 
 APP_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PORTABLE_MARKERS = ("portable", "portable.txt")    # an empty file with this name next to Pylon (1.9.1)
+
+
+def portable_dir() -> str | None:
+    """Portable mode: with a file called "portable" (or portable.txt) next to Pylon, everything Pylon keeps
+    (settings, history, previews) lives in a "Pylon data" folder beside it, for a USB stick. None
+    otherwise, or when that folder can't be written (Pylon then uses the usual place)."""
+    if "dir" not in _portable:              # looked up once: data_dir() is called often
+        path = os.path.join(APP_ROOT, "Pylon data")
+        marked = any(os.path.isfile(os.path.join(APP_ROOT, m)) for m in PORTABLE_MARKERS)
+        _portable["dir"] = path if marked and _writable(path) else None
+    return _portable["dir"]
+
+
+_portable: dict = {}
 
 
 def data_dir() -> str:
     """Windows: %APPDATA%\\Pylon   macOS: ~/Library/Application Support/Pylon
-    Linux: $XDG_DATA_HOME/pylon (~/.local/share/pylon)"""
+    Linux: $XDG_DATA_HOME/pylon (~/.local/share/pylon). In portable mode: "Pylon data" next to Pylon."""
+    portable = portable_dir()
+    if portable:
+        return portable
     home = os.path.expanduser("~")
     if sys.platform == "win32":
         base = os.environ.get("APPDATA") or home
@@ -36,7 +54,7 @@ def _writable(folder: str) -> bool:
     try:
         os.makedirs(folder, exist_ok=True)
         test = os.path.join(folder, ".write-test")
-        with open(test, "w"):
+        with open(test, "w", encoding="utf-8"):
             pass
         os.remove(test)
         return True

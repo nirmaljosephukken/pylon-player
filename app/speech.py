@@ -292,7 +292,7 @@ class ProgramVoice(Voice):
         if self._voices is None:
             self._voices = [("", "Default voice")]
             try:
-                out = subprocess.run([self.program, *args], capture_output=True, text=True, timeout=5,
+                out = subprocess.run([self.program, *args], capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=5,
                                      env=_clean_env()).stdout
                 self._voices += parse(out)
             except (OSError, subprocess.SubprocessError):

@@ -25,3 +25,8 @@ desktop.ini
 
 # Installer compiler output (downloads belong in release folders)
 packaging/windows/Pylon-Setup-*.exe
+
+# portable mode (1.9.1)
+portable
+portable.txt
+Pylon data/

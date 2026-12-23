@@ -15,6 +15,7 @@ from .util import (display_name, fmt_time, is_audio, is_disc, is_url, lyric_inde
                    to_path, list_media)
 from .store import HOME_SECTIONS, RESUME_MIN_MS, is_finished, resume_point
 from .widgets import Card, IconButton, muted
+from .holiday import Snowfall, in_season, recap_year
 
 
 class FlowRow(QWidget):
@@ -57,9 +58,29 @@ class HomePage(QScrollArea):
         self._refresh_timer.setInterval(0)
         self._refresh_timer.timeout.connect(self.refresh)
         self.store.changed.connect(self._store_changed)
+        self.snow = Snowfall(self.viewport())     # over the holidays (1.9.1)
+        self.snow.hide()
         self.refresh()
 
     SHOWS = {"recent", "library", "playlists", "streams"}   # store sections the page shows
+
+    def snow_wanted(self) -> bool:
+        return (in_season() and bool(self.store.setting("holiday_snow")) and not self.store.setting("battery_saver")
+                and self.isVisible())
+
+    def sync_snow(self):
+        if self.snow_wanted():
+            self.snow.start()
+        else:
+            self.snow.stop()
+
+    def showEvent(self, e):
+        super().showEvent(e)
+        QTimer.singleShot(0, self.sync_snow)
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self.snow.stop()
 
     def _store_changed(self, section):
         if section in self.SHOWS:
@@ -123,6 +144,8 @@ class HomePage(QScrollArea):
         drop = QLabel("…or drop files and folders anywhere on this window")
         drop.setObjectName("Muted")
         lay.addWidget(drop)
+        if in_season():
+            lay.addWidget(self._holiday_banner())
 
         builders = {"continue": self._sec_continue, "recent": self._sec_recent, "library": self._sec_library,
                     "playlists": self._sec_playlists, "music": self._sec_music, "streams": self._sec_streams}
@@ -137,7 +160,7 @@ class HomePage(QScrollArea):
         arrows = {"Left": "←", "Right": "→"}
         jump = "/".join(k for k in (arrows.get(sc("seek_back"), sc("seek_back")), arrows.get(sc("seek_fwd"), sc("seek_fwd")))
                         if k)
-        hints = [(sc("play_pause"), "play/pause"), (jump, "jump 10s"), (sc("fullscreen"), "fullscreen"),
+        hints = [(sc("play_pause"), "play/pause"), (jump, f"jump {self.win.jump_ms('seek_fwd') // 1000}s"), (sc("fullscreen"), "fullscreen"),
                  (sc("hide_ui"), "hide interface"), (sc("bookmark"), "bookmark"), (sc("shortcuts"), "all shortcuts")]
         keys = QLabel("  ·  ".join(f"{k} {what}" for k, what in hints if k))
         keys.setStyleSheet(f"color: {theme.FAINT}; font-size: 12px;")
@@ -146,6 +169,27 @@ class HomePage(QScrollArea):
         if old:
             old.deleteLater()
         self.setWidget(inner)
+        self.snow.raise_()
+
+    def _holiday_banner(self):
+        """Merry Christmas, and a way into your year in Pylon (1 December to 6 January)."""
+        row = QFrame()
+        row.setObjectName("Card")
+        h = QHBoxLayout(row)
+        h.setContentsMargins(14, 10, 10, 10)
+        ic = QLabel()
+        ic.setPixmap(pixmap("gift", theme.accent(), 26))
+        ic.setStyleSheet("background: transparent; border: none;")
+        h.addWidget(ic)
+        txt = QLabel(f"<b>Merry Christmas from Pylon.</b>  Here's what you watched and listened to in {recap_year()}.")
+        txt.setStyleSheet("background: transparent; border: none;")
+        txt.setWordWrap(True)
+        h.addWidget(txt, 1)
+        b = QPushButton(f"Your {recap_year()} in Pylon")
+        b.setObjectName("Primary")
+        b.clicked.connect(lambda: self.win.show_year_recap())
+        h.addWidget(b)
+        return row
 
     def _sec_continue(self, lay):
         cont = self._cont

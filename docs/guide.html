@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pylon User Guide: the media player built from Juxtopposed's VLC redesign</title>
-<meta name="description" content="How to use Pylon 1.9.0: every screen, panel and setting, with pictures, keyboard shortcuts and step-by-step how-tos.">
+<meta name="description" content="How to use Pylon 1.9.1: every screen, panel and setting, with pictures, keyboard shortcuts and step-by-step how-tos.">
 <meta property="og:title" content="Pylon User Guide">
 <meta property="og:description" content="Every screen, panel and setting in Pylon, the media player built from Juxtopposed's VLC redesign, with pictures and step-by-step how-tos.">
 <meta property="og:image" content="https://nirmaljosephukken.github.io/pylon-player/site/og.jpg">
@@ -311,11 +311,12 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
   .menus-beside img[src$="menu_main.webp"]{width:30mm}
   .menus-beside figcaption{font-size:7.5pt}
   /* the library panel picture a little narrower, so it starts on the page its heading is on */
-  #fig-panels .frame{width:150mm;margin:0 auto}
+  #fig-panels .frame{width:124mm;margin:0 auto}
   #fig-panels figcaption{text-align:center}
   /* Subtitles, Controls, Privacy and Performance: four small pages, two by two, picture above its text */
   .prefs-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:8mm;row-gap:2mm}
-  .prefs-grid .pg{break-inside:avoid}
+  .prefs-grid .pg{break-inside:auto}
+  .prefs-grid .pg > h3,.prefs-grid .pg figure{break-inside:avoid;break-after:avoid}
   .prefs-grid .pg > h3{margin:2mm 0 1.2mm}
   .prefs-grid .side.wide{display:block;margin:0}
   .prefs-grid .side.wide > figure{margin:0 0 1.5mm;width:80mm}
@@ -331,7 +332,8 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
   .side.wide:has(img[src$="pip.webp"]) img{width:100%}
   .spot{width:17px;height:17px;font-size:8.5px;line-height:13px;border-width:1.5px}
   .keys{display:grid;grid-template-columns:1fr 1fr;column-gap:4mm;margin:3mm 0}
-  .keys .card{break-inside:avoid;margin:0 0 4mm}
+  .keys .card{break-inside:auto;margin:0 0 4mm}
+  .keys h4{break-after:avoid}
   .keys td{font-size:8.6pt;padding:.1mm 1.5mm;line-height:1.22}
   .keys .card{padding:2mm 4mm}
   .kcol{display:flex;flex-direction:column;gap:3mm}
@@ -357,13 +359,13 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 
 <div class="cover" aria-hidden="true">
   <div class="mark"><img src="site/icon.png" alt="">Pylon</div>
-  <div><h1>User guide</h1><p class="sub">Every screen, panel and setting in Pylon 1.9.0, with pictures and step-by-step how-tos.</p></div>
+  <div><h1>User guide</h1><p class="sub">Every screen, panel and setting in Pylon 1.9.1, with pictures and step-by-step how-tos.</p></div>
   <div class="shot-wrap"><img src="guide/player.webp" alt=""></div>
-  <div class="meta"><span>Version 1.9.0</span><span>nirmaljosephukken.github.io/pylon-player</span></div>
+  <div class="meta"><span>Version 1.9.1</span><span>nirmaljosephukken.github.io/pylon-player</span></div>
 </div>
 <header><div class="wrap">
   <h1>User guide</h1>
-  <p class="lede">Everything in Pylon 1.9.0 and where to find it: every screen, panel and setting, with step-by-step how-tos.</p>
+  <p class="lede">Everything in Pylon 1.9.1 and where to find it: every screen, panel and setting, with step-by-step how-tos.</p>
   <div class="tools">
     <a class="btn" href="guide/Pylon-User-Guide.pdf" download><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Download PDF</a>
     <label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
@@ -384,15 +386,15 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 <div class="cols3">
 <div class="card"><h4>Windows 10 and 11</h4><ol>
 <li>Install the 64-bit VLC from <a href="https://www.videolan.org/vlc/download-windows.html">videolan.org</a>.</li>
-<li>Download <code>Pylon-Setup-1.9.0.exe</code> from the <a href="index.html#download">download page</a> and run it. No admin rights are needed.</li>
+<li>Download <code>Pylon-Setup-1.9.1.exe</code> from the <a href="index.html#download">download page</a> and run it. No admin rights are needed.</li>
 <li>If Windows says "Windows protected your PC", click <b>More info</b>, then <b>Run anyway</b>. Pylon isn't code-signed yet.</li></ol></div>
 <div class="card"><h4>Linux</h4><ol>
 <li>Install VLC from your distribution's packages, for example <code>sudo apt install vlc</code>. The Flatpak and Snap versions of VLC can't be used by other apps.</li>
-<li>Download <code>Pylon-1.9.0-x86_64.AppImage</code>, run <code>chmod +x Pylon-*.AppImage</code>, then double-click it.</li>
+<li>Download <code>Pylon-1.9.1-x86_64.AppImage</code>, run <code>chmod +x Pylon-*.AppImage</code>, then double-click it.</li>
 <li>The first start adds Pylon to your applications menu and "Open with".</li></ol></div>
 <div class="card"><h4>macOS 14 and later</h4><ol>
 <li>Install VLC from <a href="https://www.videolan.org/vlc/download-macosx.html">videolan.org</a> and drag it into Applications.</li>
-<li>Download <code>Pylon-1.9.0-macOS.zip</code>, unzip it and move Pylon to Applications.</li>
+<li>Download <code>Pylon-1.9.1-macOS.zip</code>, unzip it and move Pylon to Applications.</li>
 <li>The first launch is blocked because Pylon isn't signed by Apple. Open <b>System Settings > Privacy &amp; Security</b> and click <b>Open Anyway</b>.</li></ol></div>
 </div>
 <h3 id="open">Opening something to watch</h3>
@@ -417,6 +419,8 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 </ol>
 <p>Hiding a section doesn't delete anything. Pinned playlists and streams come first in their sections.</p>
 <p>The <b>Music</b> section starts with <b>Continue listening</b>: albums you were partway through, with a bar showing how far you got. Click one to carry on from the song you were on, or the next one if you finished it. A song that isn't on an album gets its own card. Hover a card and click × to remove it until you play it again. After that come your albums, pinned ones first, then the newest.</p>
+<p><b>Over the holidays</b> (1 December to 6 January) light snow falls on the home screen and a card says Merry Christmas, with a button for <b>Your year in Pylon</b>: hours of video and music, your top shows, films and songs and your busiest month, worked out on your computer from Pylon's own history. <b>Save as a picture</b> puts it in <code>Pictures\Pylon</code> to share. It's also in <b>Menu</b> all year. Turn the snow off in <b>Preferences > Interface</b>.</p>
+<p>Press <kbd>Tab</kbd> to move between the buttons and cards on the home screen; a card shows an outline, and <kbd>Enter</kbd> or <kbd>Space</kbd> opens it.</p>
 <p>A library folder that was moved, deleted or is on a drive that isn't plugged in shows greyed out, with <b>Folder not found</b>. Right-click its card and choose <b>Remove from library</b>, or click it and choose <b>Remove from library</b> in the message. Removing a folder from the library never deletes any files.</p>
 </section>
 
@@ -437,12 +441,15 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 <div class="side wide"><figure class="plain wide"><img src="guide/pip.webp" width="480" height="269" alt="Picture in picture" loading="lazy"><figcaption>Picture in picture</figcaption></figure><div>
 <p>Click the picture-in-picture button in the top bar or press <kbd>Ctrl</kbd>+<kbd>P</kbd>. Pylon becomes a small borderless window that stays on top of your other apps.</p>
 <p>Drag it anywhere, and drag its edges to resize it. Press <kbd>Esc</kbd> or the button again to go back.</p>
+<p>It opens Small, Medium or Large (<b>Preferences > Interface > Picture in picture size</b>), and a thin line along its bottom edge shows how far into the file you are while the controls are hidden.</p>
 </div></div>
 <h3 id="right-click">The right-click menu</h3>
 <div class="menus-beside">
-<p>Right-click the video for the things you change most while watching: subtitle and audio tracks, the video track and aspect ratio, speed, bookmarks, snapshots, the panels, fullscreen and picture in picture. <b>Video</b> &gt; <b>Window size</b> sizes the window to the video (50%, 100%, 200% or as big as fits), and <b>Copy the picture</b> sits under <b>Take a snapshot</b>. <b>Skip intro</b> appears while an intro chapter plays, <b>Record the stream</b> while a stream plays, and <b>Move to the Recycle Bin</b> (Trash on Linux and macOS) for a file on your computer.</p>
-<div class="pair"><figure class="plain menu" style="--mw:24.8mm"><img src="guide/menu_context.webp" width="290" height="643" alt="Right-click menu" loading="lazy"><figcaption>Right-click menu</figcaption></figure><figure class="plain menu" style="--mw:35.4mm"><img src="guide/menu_main.webp" width="282" height="438" alt="The Menu button" loading="lazy"><figcaption>The Menu button</figcaption></figure></div>
+<p>Right-click the video for the things you change most while watching: subtitle and audio tracks, the video track and aspect ratio, speed, bookmarks, snapshots, the panels, fullscreen and picture in picture. <b>Video</b> &gt; <b>Window size</b> sizes the window to the video (50%, 100%, 200% or as big as fits), and <b>Copy the picture</b> sits under <b>Take a snapshot</b>. <b>Skip intro</b> appears while an intro chapter plays, <b>Record the stream</b> while a stream plays, and <b>Move to the Recycle Bin</b> (Trash on Linux and macOS) for a file on your computer. <b>Save a thumbnail sheet</b> makes one picture with a grid of frames from the whole video, each with its time, in <code>Pictures\Pylon</code>. <b>Speed</b> > <b>Use this speed for every file in this folder</b> remembers a speed for lectures or podcasts.</p>
+<div class="pair"><figure class="plain menu" style="--mw:24.1mm"><img src="guide/menu_context.webp" width="294" height="671" alt="Right-click menu" loading="lazy"><figcaption>Right-click menu</figcaption></figure><figure class="plain menu" style="--mw:33.3mm"><img src="guide/menu_main.webp" width="282" height="466" alt="The Menu button" loading="lazy"><figcaption>The Menu button</figcaption></figure></div>
 </div>
+<h3 id="up-next">Up next</h3>
+<p>In the last 10 seconds of an episode, the bottom bar shows what plays next, with a countdown. Click it to play the next one now, or click ✕ to stop after this one. If the folder's credits are skipped, it counts down to the credits.</p>
 <h3 id="snapshots">Snapshots</h3>
 <p>Press <kbd>Shift</kbd>+<kbd>S</kbd>, or choose <b>Take a snapshot</b> in the menu, to save the current picture. Snapshots go to <code>Pictures\Pylon</code>. To paste the picture somewhere instead, press <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> or choose <b>Copy the picture</b>.</p>
 </section>
@@ -458,11 +465,11 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 <p>Your library folders, with pinned folders at the top. Double-click a folder to open it, and a file to play it with the rest of its folder queued.</p>
 <ul>
 <li>Use the <b>+</b> button, or <b>Add folder to library</b> on the home screen, to add a folder.</li>
-<li>Files you've watched have a tick. Sort by <b>Unwatched first</b> to see what's next.</li>
+<li>Files you've watched have a tick. Sort by <b>Unwatched first</b> to see what's next. Folders say how much you've watched ("3 of 10 watched") and how many files are <b>New</b>: they arrived in the last two weeks and you haven't played them yet. Right-click a folder and choose <b>Mark folder as watched</b> to tick a whole season.</li>
 <li>Select several files with <kbd>Ctrl</kbd> or <kbd>Shift</kbd>, and drag them into the queue.</li>
 <li>Right-click a file or folder for more, including <b>Move to the Recycle Bin</b> (Trash on Linux and macOS) for a file you've finished with:</li>
 </ul>
-<div class="pair"><figure class="plain menu" style="--mw:36.9mm"><img src="guide/menu_library_file.webp" width="251" height="252" alt="Right-click a file" loading="lazy"><figcaption>Right-click a file</figcaption></figure><figure class="plain menu" style="--mw:36.9mm"><img src="guide/menu_library_folder.webp" width="251" height="234" alt="Right-click a folder" loading="lazy"><figcaption>Right-click a folder</figcaption></figure></div>
+<div class="pair"><figure class="plain menu" style="--mw:36.9mm"><img src="guide/menu_library_file.webp" width="251" height="252" alt="Right-click a file" loading="lazy"><figcaption>Right-click a file</figcaption></figure><figure class="plain menu" style="--mw:36.9mm"><img src="guide/menu_library_folder.webp" width="251" height="262" alt="Right-click a folder" loading="lazy"><figcaption>Right-click a folder</figcaption></figure></div>
 </div></div>
 
 <h3 id="lib-music">Music tab</h3>
@@ -489,7 +496,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 
 <h3 id="lib-streams">Streams tab</h3>
 <div class="side"><figure class="plain tall"><img src="guide/lib_streams.webp" width="320" height="445" alt="Streams tab" loading="lazy"><figcaption>Streams tab</figcaption></figure><div class="with-menu"><div>
-<p>Saved streams and channel lists. <b>Open a stream…</b> plays a link and can save it here. <b>Import list…</b> saves an <code>.m3u</code> channel list, and its channel count appears next to the name. You can also drop <code>.m3u</code> files straight onto this list.</p>
+<p>Saved streams and channel lists. <b>Open a stream…</b> plays a link and can save it here. Dailymotion links (a watch page, a dai.ly link or an embedded player) play too. <b>Free TV channels…</b> adds a list of free TV channels from the iptv-org community, by country, category or language; Pylon saves only the list's address and fetches it when you open it. <b>Import list…</b> saves an <code>.m3u</code> channel list, and its channel count appears next to the name. You can also drop <code>.m3u</code> files straight onto this list.</p>
 <p>Double-click a channel list to load its channels into the queue, where you can search them. Right-click it to add more streams, rename it, export it or remove it.</p>
 </div>
 <figure class="plain menu" style="--mw:19.6mm"><img src="guide/menu_streams_list.webp" width="133" height="159" alt="Right-click a channel list" loading="lazy"><figcaption>Right-click a channel list</figcaption></figure>
@@ -580,11 +587,11 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 </ul>
 </div></div>
 
-<div class="side"><figure class="plain tall"><img src="guide/set_playback.webp" width="340" height="969" alt="Playback tab" loading="lazy"><figcaption>Playback tab</figcaption></figure><div>
+<div class="side"><figure class="plain tall"><img src="guide/set_playback.webp" width="340" height="1005" alt="Playback tab" loading="lazy"><figcaption>Playback tab</figcaption></figure><div>
 <h3 id="set-playback">Playback tab</h3>
 <ul>
 <li><b>Speed</b>: from 0.5x to 2x.</li>
-<li><b>Sleep timer</b>: stop after 15, 30 or 45 minutes, an hour, or at the end of this file. <b>Then</b> chooses what happens: pause, quit Pylon, sleep or shut down (with 30 seconds to cancel). The sound fades out over the last minute.</li>
+<li><b>Sleep timer</b>: stop after 15, 30 or 45 minutes, an hour, at the end of this file, or at the end of this chapter (handy for audiobooks). <b>Then</b> chooses what happens: pause, quit Pylon, sleep or shut down (with 30 seconds to cancel). The sound fades out over the last minute.</li>
 <li><b>Repeat a part</b>: after you set both ends, <b>Save as a clip</b> keeps that part as a file in <code>Videos\Pylon</code>. <b>Record stream</b> saves a stream until you press it again.</li>
 <li><b>Intro and credits</b>: click <b>Intro ends here</b> when the intro is over and <b>Credits start here</b> when they begin. Every file in that folder then skips both.</li>
 <li><b>When a file ends</b>: play the next file in the folder, the queue mode, and whether the queue starts again at the end.</li>
@@ -604,27 +611,31 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 <p>Open Preferences with <kbd>Ctrl</kbd>+<kbd>,</kbd> or <b>Menu > Preferences…</b>. Each option has an info icon; hover it for a short explanation. Changes apply straight away.</p>
 <h3 id="prefs-general">General: colours and themes</h3>
 <div class="side wide"><figure class="plain wide"><img src="guide/prefs_general.webp" width="1067" height="677" alt="Preferences &gt; General" loading="lazy"><figcaption>Preferences &gt; General</figcaption></figure><div>
-<p>Pick an <b>accent color</b> for highlights, the seek bar and the volume, or <b>Custom…</b> for any colour. Pick a <b>theme</b>: Dark, Pitch black, Warm grey, Midnight blue, or <b>Tint…</b> for dark shades of any colour. The <b>Neon</b> themes (Neon, Sunset, Aurora, Synthwave) add glowing gradient highlights and use their own colours.</p>
+<p>Pick an <b>accent color</b> for highlights, the seek bar and the volume, or <b>Custom…</b> for any colour. Pick a <b>theme</b>: Dark, Pitch black, High contrast (brighter text and clear edges), Warm grey, Midnight blue, or <b>Tint…</b> for dark shades of any colour. The <b>Neon</b> themes (Neon, Sunset, Aurora, Synthwave and the red, gold and green Festive) add glowing gradient highlights and use their own colours.</p>
 </div></div>
 <h3 id="prefs-interface">Interface</h3>
-<div class="side wide"><figure class="plain wide"><img src="guide/prefs_interface.webp" width="1067" height="864" alt="Preferences &gt; Interface" loading="lazy"><figcaption>Preferences &gt; Interface</figcaption></figure><div>
+<div class="side wide"><figure class="plain wide"><img src="guide/prefs_interface.webp" width="1067" height="1068" alt="Preferences &gt; Interface" loading="lazy"><figcaption>Preferences &gt; Interface</figcaption></figure><div>
 <ul>
 <li><b>Hide the controls after</b>: how long the bars stay after the mouse stops.</li>
 <li>Show which key you pressed in on-screen messages, keep the controls visible in a window, show simplified names in the queue, and turn seek bar preview pictures on or off.</li>
 <li><b>Accurate previews only</b>: Pylon makes a preview for every second of a video in the background and shows one only when it was taken right where you point; until then you see the time and how far along the previews are. It takes a few minutes per video and about 30 MB of disk space per hour of video.</li>
 <li><b>Size the window to each video</b>: the window takes the video's own size when one starts, as long as it fits on the screen. <b>Fullscreen on</b>: which monitor fullscreen uses.</li>
+<li><b>Keep Pylon on top</b>: never, always, or while a video plays. <b>Thumbnail sheet</b>: 3×3 to 5×5 pictures. <b>Picture in picture size</b> and its progress line.</li>
+<li><b>Pause a video while Pylon is minimized</b>, and carry on when it's back. <b>Snow on the Home screen</b> over the holidays.</li>
 <li><b>Library tab at startup</b> and <b>Settings tab at startup</b>: which tab each panel opens on, or the last one you used.</li>
 <li><b>Home screen sections</b>: reorder and show or hide each home screen section.</li>
 <li><b>Folders left out of the music scan</b>: select one and click <b>Include in the music scan again</b>.</li>
 </ul>
 </div></div>
 <h3 id="prefs-playback">Playback</h3>
-<div class="side wide"><figure class="plain wide"><img src="guide/prefs_playback.webp" width="1067" height="1005" alt="Preferences &gt; Playback" loading="lazy"><figcaption>Preferences &gt; Playback</figcaption></figure><div>
+<div class="side wide"><figure class="plain wide"><img src="guide/prefs_playback.webp" width="1067" height="1125" alt="Preferences &gt; Playback" loading="lazy"><figcaption>Preferences &gt; Playback</figcaption></figure><div>
 <ul>
 <li><b>When I open something I didn't finish</b>: ask (the Continue from button), always continue, or always start from the beginning.</li>
 <li><b>Maximum volume</b>: 85%, 100%, 125%, 150% or 200%. Above 100%, Pylon boosts quiet audio, like VLC. Very loud sound can distort. 85% or 100% keeps loud scenes from getting too loud.</li>
 <li><b>Volume when Pylon starts</b>: the volume it had when it closed, or a fixed volume so a loud film never starts at full blast.</li>
 <li><b>Queue mode when Pylon starts</b>, and whether the next file in the folder plays when one ends.</li>
+<li><b>Left and Right jump</b> (3 to 30 seconds) and <b>Ctrl+Left and Ctrl+Right jump</b> (30 seconds to 10 minutes).</li>
+<li><b>Finished files to the Recycle Bin</b>: Never, Videos, or Videos and songs. A file that plays right to the end goes to the Recycle Bin as Pylon moves on, so your drive stays tidy. Never discs or streams. You can bring a file back until you empty the Recycle Bin.</li>
 <li><b>Media keys and the system's media controls</b>, and <b>synced lyrics</b> next to songs, can be turned off here.</li>
 <li><b>Network buffer for streams</b>: how much of a stream Pylon keeps ready, from 1 second (VLC's default) to 60 seconds. More helps on a slow or patchy connection; a live stream starts that much later. HLS and DASH streams (<code>.m3u8</code>, <code>.mpd</code>) keep 15 to 30 seconds ready anyway, so for them only 30 and 60 seconds change anything.</li>
 <li><b>Highest stream quality</b>: Best available, 1080p, 720p or 480p, for streams that come in several qualities (HLS and DASH links). A lower limit saves data. The quality playing shows beside the time.</li>
@@ -651,7 +662,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 <div class="pg">
 <h3 id="prefs-privacy">Privacy</h3>
 <div class="side wide"><figure class="plain wide"><img src="guide/prefs_privacy.webp" width="1067" height="677" alt="Preferences &gt; Privacy" loading="lazy"><figcaption>Preferences &gt; Privacy</figcaption></figure><div>
-<p>Turn history and resume points on or off, clear your history, and choose whether Pylon checks for new versions once a day. <b>Open data folder</b> shows where your library, history and settings are kept.</p>
+<p>Turn history and resume points on or off, clear your history, and choose whether Pylon checks for new versions once a day. <b>Open data folder</b> shows where your library, history and settings are kept. <b>Back up settings and history…</b> saves them all in one file (without your OpenSubtitles password), and <b>Restore from a backup…</b> puts them back, here or on another computer.</p>
 </div></div>
 </div>
 <div class="pg">
@@ -679,7 +690,8 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 <section id="data" data-title="Your data and updates">
 <h2>Your data and updates</h2>
 <p>Pylon keeps your library, history, resume points, presets, bookmarks and subtitle pairings in one file on your computer: <code>%APPDATA%\Pylon</code> on Windows, <code>~/.local/share/pylon</code> on Linux and <code>~/Library/Application Support/Pylon</code> on macOS. Nothing is uploaded.</p>
-<p>The only time Pylon goes online by itself is a once-a-day check for new versions: an anonymous request to GitHub for the list of Pylon releases. When there's a new version, <b>Menu > Update to Pylon…</b> appears. On Windows, <b>Update now</b> downloads and runs the installer, keeping your settings, and the next time Pylon starts it deletes the downloaded installer; on Linux and macOS it opens the download page. Turn the check off in <b>Preferences > Privacy</b>.</p>
+<p><b>Portable mode:</b> put an empty file called <code>portable</code> next to Pylon, and it keeps everything in a <code>Pylon data</code> folder beside it instead, for a USB stick.</p>
+<p>Pylon goes online when you open something online (a stream, a Dailymotion link, a free TV list, a subtitle search). The only time it goes online by itself is a once-a-day check for new versions: an anonymous request to GitHub for the list of Pylon releases. When there's a new version, <b>Menu > Update to Pylon…</b> appears. On Windows, <b>Update now</b> downloads and runs the installer, keeping your settings, and the next time Pylon starts it deletes the downloaded installer; on Linux and macOS it opens the download page. Turn the check off in <b>Preferences > Privacy</b>.</p>
 </section>
 
 <section id="howto" data-title="How to…">
@@ -749,7 +761,7 @@ footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 
 </div>
 
 <footer><div class="wrap">
-  <span>Pylon 1.9.0 user guide. Pylon is free and open source under the MIT licence.</span>
+  <span>Pylon 1.9.1 user guide. Pylon is free and open source under the MIT licence.</span>
   <span>Not affiliated with VideoLAN. <a href="https://github.com/nirmaljosephukken/pylon-player">GitHub</a></span>
 </div></footer>
 

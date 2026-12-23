@@ -14,6 +14,7 @@ from PySide6.QtGui import QGuiApplication, QIcon, QImage
 from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
 
 from .clips import Recorder, clip_prefix, clips_dir
+from .holiday import note_trashed
 from .stage import PAGE_AUDIO, PAGE_VIDEO
 from .sub_lines import CueCache, SecondSubtitle, SubtitleLinesDialog, line_target, subtitle_file, text_at
 from .taskbar import Taskbar
@@ -98,6 +99,7 @@ class ExtrasMixin:
         self.bottom.skip_clicked.connect(lambda: self.do("skip_intro", key=False))
         self.engine.media_changed.connect(self._extras_new_media)
         self.engine.vout_changed.connect(lambda _n: QTimer.singleShot(300, self._auto_fit_window), Qt.QueuedConnection)
+        self._init_more()                   # window_more.py: the 1.9.1 features
 
     def _extra_actions(self, quiet) -> dict:
         """The 1.9 actions for the window's action table (window_actions.py); quiet(fn) shows no message."""
@@ -348,7 +350,7 @@ class ExtrasMixin:
         if rows:
             self.remove_from_queue(rows)
         self.store.data["recent"] = [r for r in self.store.data["recent"] if r.get("path") != path]
-        self.store.data["positions"].pop(path, None)
+        note_trashed(self.store.data, path, self.store.data["positions"].pop(path, {}))   # still in the year's recap
         self.store.save("recent")
         if self.library.isVisible():
             self.library.refresh_library()
@@ -403,7 +405,7 @@ class ExtrasMixin:
         title = e.current_title or display_name(e.current)
         extra = list(e.url_options.get(e.current, ())) + [o for o in e.media_options(e.current)
                                                          if not o.startswith(":no-video")]
-        if not self.recorder.start(e.current, clip_prefix(clips_dir(), title, None, None), extra=extra):
+        if not self.recorder.start(e.resolved.get(e.current, e.current), clip_prefix(clips_dir(), title, None, None), extra=extra):
             return None
         self.sidebar.refresh_record()
         return "Recording the stream to your Videos folder"
@@ -492,6 +494,20 @@ class ExtrasMixin:
 
     # ================================================================ sleep timer
     def set_sleep_timer(self, minutes):
+        self._sleep_chapter_end = None
+        if minutes == -2:                   # end of this chapter, for audiobooks and long files (1.9.1)
+            end = self.chapter_end_ms()
+            if end is None:
+                minutes = -1
+                self.sidebar.sleep.select(-1)
+                self.toast("No chapters here, so at the end of this file instead")
+            else:
+                self._sleep_chapter_end = end
+                self._sleep_end_of_file = False
+                self._sleep_deadline = time.monotonic() + self.chapter_left_s()
+                self.engine.set_fade(1.0)
+                self.toast("Sleep at the end of this chapter")
+                return
         self._sleep_end_of_file = minutes == -1
         self._sleep_deadline = time.monotonic() + minutes * 60 if minutes and minutes > 0 else None
         self.engine.set_fade(1.0)
@@ -510,9 +526,11 @@ class ExtrasMixin:
             self.sidebar.set_sleep_text(f"At the end of this file: {then_text(self.store.setting('sleep_action'))}")
 
     def _sleep_tick(self, now: float):
+        if self._sleep_chapter_end is not None:      # follows jumps and speed changes
+            self._sleep_deadline = now + self.chapter_left_s()
         left = self._sleep_deadline - now
         if left <= 0:
-            self._sleep_deadline = None
+            self._sleep_deadline = self._sleep_chapter_end = None
             self.sidebar.sleep.select(0)
             self.sidebar.set_sleep_text("")
             self.sleep_timer_ended()
@@ -590,6 +608,7 @@ class ExtrasMixin:
             self.taskbar.update(e.is_playing(), e.time() if has else 0, e.length() if has else 0, has)
 
     def _extras_shutdown(self):
+        self._more_shutdown()
         for r in (self.recorder, self.clipper):
             r.stop()
         self.taskbar.close()

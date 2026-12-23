@@ -42,13 +42,27 @@ app.setStyle("Fusion")
 from PIL import Image  # noqa: E402
 from app import theme  # noqa: E402
 from app.store import Store  # noqa: E402
+from app import home as home_mod  # noqa: E402
+
+home_mod.in_season = lambda *_a: False    # the guide is for the whole year: no Christmas card or snow
 
 LK = "/Shows/Lighthouse Keepers/Lighthouse.Keepers.S01E0{}.1080p.mkv"
 NM = "/Shows/Night Market/Night.Market.S02E0{}.mkv"
 PP = "/Movies/Paper Planets (2024)/Paper.Planets.2024.mkv"
 
 
+def age_media(days=60):
+    """The made-up media was just drawn, so the library would call every file New: make it older."""
+    for top in ("/Shows", "/Movies", "/Music"):
+        for d, _dirs, files in os.walk(top):
+            for p in [d] + [os.path.join(d, f) for f in files]:
+                st = os.stat(p)
+                if time.time() - st.st_mtime < days * 86400 / 2:
+                    os.utime(p, (st.st_atime, st.st_mtime - days * 86400))
+
+
 def seed(store: Store):
+    age_media()
     now = time.time()
     s = store.data["settings"]
     s.update(onboarded=True, check_updates=False, hw_decoding=False, theme="dark", resume="ask",

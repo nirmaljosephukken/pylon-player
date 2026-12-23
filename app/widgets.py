@@ -23,7 +23,7 @@ class IconButton(QToolButton):
         self.setCheckable(checkable)
         self.setToolTip(tip)
         self.setCursor(Qt.PointingHandCursor)
-        self.setFocusPolicy(Qt.NoFocus)
+        self.setFocusPolicy(Qt.NoFocus)      # the player's keys stay with the player; each has a shortcut
         self.setIconSize(QSize(size, size))
         b = box or size + 12
         self.setFixedSize(b, b)
@@ -32,6 +32,12 @@ class IconButton(QToolButton):
     def set_icon(self, name: str):
         self._name = name
         self.refresh()
+
+    def setToolTip(self, tip: str):
+        """The tooltip is also what a screen reader says for the button (1.9.1): its first line, without
+        the shortcut in brackets."""
+        super().setToolTip(tip)
+        self.setAccessibleName(accessible_text(tip) or self._name.replace("_", " ").capitalize())
 
     def paintEvent(self, e):
         super().paintEvent(e)
@@ -693,8 +699,15 @@ class ProgressLine(QWidget):
         p.end()
 
 
+def accessible_text(tip: str) -> str:
+    """A tooltip as a screen reader should say it: the first line, without a "(Ctrl+L)" shortcut hint."""
+    import re
+    first = (tip or "").strip().splitlines()[0] if (tip or "").strip() else ""
+    return re.sub(r"\s*[(\[][^()\[\]]*[)\]]\s*$", "", re.sub(r"<[^>]+>", "", first)).strip()
+
+
 class Card(QWidget):
-    """Clickable card used on the home page."""
+    """Clickable card used on the home page. Tab reaches it, and Enter or Space opens it (1.9.1)."""
     clicked = Signal()
 
     def __init__(self, title: str, subtitle: str = "", icon_name: str = "file", progress: float | None = None,
@@ -702,10 +715,14 @@ class Card(QWidget):
         super().__init__(parent)
         self.setCursor(Qt.PointingHandCursor)
         self.setFixedSize(210, 128)
+        self.setFocusPolicy(Qt.StrongFocus)
+        self.setAccessibleName(title)
+        self.setAccessibleDescription(subtitle)
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         frame = QFrame()
         frame.setObjectName("Card")
+        self._frame = frame
         outer.addWidget(frame)
         lay = QVBoxLayout(frame)
         lay.setContentsMargins(12, 12, 12, 10)
@@ -736,6 +753,17 @@ class Card(QWidget):
             lay.addWidget(ProgressLine(progress))
 
         self._corner = None
+
+    def activate_by_key(self):
+        self.clicked.emit()
+
+    def focusInEvent(self, e):
+        super().focusInEvent(e)
+        self._frame.setStyleSheet(f"QFrame#Card {{ border: 2px solid {theme.accent()}; }}")
+
+    def focusOutEvent(self, e):
+        super().focusOutEvent(e)
+        self._frame.setStyleSheet("")
 
     def set_missing(self, path: str):
         """Greyed out: the folder isn't there any more (moved, deleted, or a drive that isn't plugged in)."""

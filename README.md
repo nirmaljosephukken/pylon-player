@@ -4,7 +4,7 @@
 
 ### [⬇ Download page: nirmaljosephukken.github.io/pylon-player](https://nirmaljosephukken.github.io/pylon-player/)
 
-**Direct downloads:** [Windows](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-Setup-1.9.0.exe) · [Linux](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-1.9.0-x86_64.AppImage) · [macOS](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-1.9.0-macOS.zip) · [All releases](https://github.com/nirmaljosephukken/pylon-player/releases)
+**Direct downloads:** [Windows](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-Setup-1.9.1.exe) · [Linux](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-1.9.1-x86_64.AppImage) · [macOS](https://github.com/nirmaljosephukken/pylon-player/releases/latest/download/Pylon-1.9.1-macOS.zip) · [All releases](https://github.com/nirmaljosephukken/pylon-player/releases)
 You also need [VLC](https://www.videolan.org/vlc/) installed. See [Install](#install).
 
 **New to Pylon?** The [user guide](https://nirmaljosephukken.github.io/pylon-player/guide.html) shows every screen, panel and setting with pictures and step-by-step how-tos. It's also available as a [PDF](https://nirmaljosephukken.github.io/pylon-player/guide/Pylon-User-Guide.pdf).
@@ -20,6 +20,8 @@ Pylon puts a new interface on top of libVLC, the engine inside VLC media player.
 ![Library, queue and settings sidebar](docs/panels.png)
 
 ## What's new
+
+**1.9.1, the Christmas edition:** **Merry Christmas!** **Your year in Pylon** looks back at what you watched and listened to this year, made on your computer from Pylon's own history, and saves as a picture to share. A new **Festive** theme, light **snow** on the Home screen until 6 January (Preferences > Interface turns it off), and a **High contrast** theme. **Dailymotion links** play straight away, without any add-on (#102). **Free TV channels…** in Streams adds an iptv-org channel list by country, category or language (#105). A file that plays to the end can go to the **Recycle Bin** by itself, if you turn it on (#107). **Up next** shows the next episode in the last 10 seconds, with a ✕ to stop after this one. **Save a thumbnail sheet** of a whole video. On Windows, **recent files** are in the taskbar's jump list. Pylon can **pause while minimized**, stay **on top**, jump **3 s to 10 min** with the arrow keys, and **remember a speed for a folder**. Folders in the library show **how much you've watched** and which files are **New**, and a whole folder can be marked as watched. **Audiobooks** (.m4b) and the sleep timer's **End of chapter**. Picture in picture comes in three sizes with a progress line. **Back up and restore** your settings and history, and **portable mode** for a USB stick. Screen readers can name every button, and Tab and Enter reach the Home screen's cards. Nothing new opens a port or asks for a permission.
 
 **1.9.0, the feature edition:** Mark where a show's **intro ends** and where its **credits start** once (Settings > Playback), and every episode in the folder skips them; a chapter called Opening or Intro gets a **Skip intro** button. **Subtitle line jumps** go to the previous or next line or play a line again (`Alt+Left`, `Alt+Right`, `Alt+Down`), and **All lines** lists every line to click, with a search box. **Second subtitles** show another subtitle file at the top of the picture, such as Japanese above English. **Read aloud** (`Shift+R`) says each subtitle line with the voices your computer already has. The sound can be **swapped left and right**, played from **one side** or in **mono**, placed around you in **headphones**, and moved up or down in **pitch** without changing the speed; songs and albums can play at the **same loudness** (ReplayGain). **Cut off black bars first** chains Auto with a crop ratio, and **Fill** crops the picture to the window. **Smooth colour banding** and **Reduce noise** clean up old video. **Copy the picture** (`Ctrl+Shift+C`), **save the A–B part as a clip**, **record a stream**, and **move a file to the Recycle Bin** from the library, the queue or the video's menu. The **sleep timer** turns the sound down over its last minute and can then quit Pylon, or sleep or shut down the computer after a 30-second countdown you can cancel. The window can **take the video's size** (50%, 100%, 200%), **full screen** can always go to the screen you pick, and on Windows the taskbar button shows the **progress** with **Previous, Play and Next** under its preview. **Accurate previews only** shows only seek previews taken right where you point. Nothing new to install, and no new permissions.
 
@@ -106,7 +108,7 @@ Pylon plays everything through **VLC**, which you install yourself (Pylon never 
 | | Windows 10 / 11 (64-bit) | Linux (x86-64) | macOS 14+ |
 | --- | --- | --- | --- |
 | **1. VLC** | [VLC 64-bit installer](https://www.videolan.org/vlc/download-windows.html) | `sudo apt install vlc` (Ubuntu, Debian, Mint), `sudo dnf install vlc` (Fedora, from RPM Fusion), `sudo pacman -S vlc` (Arch) | [VLC for macOS](https://www.videolan.org/vlc/download-macosx.html), dragged into Applications |
-| **2. Pylon** | `Pylon-Setup-1.9.0.exe` | `Pylon-1.9.0-x86_64.AppImage` | `Pylon-1.9.0-macOS.zip` |
+| **2. Pylon** | `Pylon-Setup-1.9.1.exe` | `Pylon-1.9.1-x86_64.AppImage` | `Pylon-1.9.1-macOS.zip` |
 | **3. Run** | Run the setup. No admin rights needed. | `chmod +x Pylon-*.AppImage`, then double-click it | Unzip, move **Pylon** to Applications, see the first-launch note below |
 
 Nothing else is needed: each download carries its own Python and Qt.
@@ -172,7 +174,16 @@ Windows: install 64-bit Python 3.10+, then double-click `setup.bat` in a clone o
 | **Copy the picture** | `Ctrl+Shift+C` puts the current frame on the clipboard, ready to paste. |
 | **Recycle Bin** | Right-click a file in the library, queue or video and move it to the Recycle Bin (Trash on Linux and macOS), so you can tidy up after watching. |
 | **Window and screens** | Right-click > Video > Window size: 50%, 100%, 200% of the video or as big as fits. Preferences > Interface can size the window to each video and choose which monitor full screen uses. |
-| **Taskbar** | On Windows the taskbar button shows how far into the file you are, and its preview has previous, play/pause and next buttons (with Media keys on in Preferences > Playback). |
+| **Your year in Pylon** | Menu > Your 2026 in Pylon: hours of video and music, your top shows, films and songs, and your busiest month, made on your computer from Pylon's own history. **Save as a picture** to share it. Over the holidays it's on the Home screen too, with light snow (turn it off in Preferences > Interface). |
+| **Up next** | In the last 10 seconds of an episode the control bar shows what plays next. Click it to play it now, or ✕ to stop after this one. |
+| **Thumbnail sheet** | Right-click > **Save a thumbnail sheet**: one picture with 9 to 25 frames from the whole video and their times, saved in Pictures\Pylon. |
+| **Dailymotion and free TV** | Paste a Dailymotion link (a watch page, dai.ly link or embedded player) and it plays (#102). **Free TV channels…** in Streams adds a list of free channels from the [iptv-org](https://github.com/iptv-org/iptv) community by country, category or language (#105). |
+| **Tidy as you go** | Preferences > Playback > **Finished files to the Recycle Bin**: a file that plays to the end goes to the Recycle Bin by itself (#107). Off unless you turn it on. |
+| **Library marks** | Folders show "3 of 10 watched" and how many files are **New** (arrived in the last two weeks and not played). Right-click a folder to mark it all as watched. |
+| **Audiobooks** | .m4b files play with their chapters, and Pylon remembers where you stopped. The sleep timer can stop at the **End of chapter**. |
+| **Your way** | Preferences: jump lengths for the arrow keys, keep Pylon **on top** (always or while a video plays), **pause while minimized**, picture-in-picture size and progress line. Speed > **Use this speed for this folder**. |
+| **Backup and portable mode** | Preferences > Privacy backs up settings, playlists, bookmarks and history to one file and restores them. An empty file called `portable` next to Pylon keeps everything in a "Pylon data" folder beside it, for a USB stick. |
+| **Taskbar** | On Windows the taskbar button shows how far into the file you are, and its preview has previous, play/pause and next buttons (with Media keys on in Preferences > Playback). Right-click it for your recent files. |
 | **Cleaner picture** | Settings > Video: **Smooth colour banding** for skies and dark scenes, **Reduce noise** for grainy or old video. |
 | **Music** | Songs from your library folders, sorted by **artist, album and song**, with cover art from the files. Open an album and press Play, or double-click any song. **Shuffle all** plays everything in the view in a random order, and you can sort by Recently played or Most played. |
 | **Library** | Opens from the folder name in the top bar without leaving the video. Back, forward, up, address bar, search, sorting (including unwatched first), pins, recent files, playlists and streams. |
@@ -180,7 +191,7 @@ Windows: install 64-bit Python 3.10+, then double-click `setup.bat` in a clone o
 | **Streams** | Paste a link or a channel list (`.m3u`) and it becomes a queue of channels. Import `.m3u` files (or drop them on the Streams tab) to keep them as channel lists, with a channel count, more streams added later, and export. Pin favourites to the top. |
 | **Bookmarks** | `Ctrl+B` adds one instantly. A list with chapters in the sidebar. |
 | **Shortcut hints** | On-screen messages show which key you pressed. Every shortcut can be changed (`F1`). |
-| **Themes** | Dark, Pitch black, Warm grey, Midnight blue, a custom tint from any colour, and **neon** themes (Neon, Sunset, Aurora, Synthwave) with glowing gradient highlights. Preferences > General. |
+| **Themes** | Dark, Pitch black, High contrast, Warm grey, Midnight blue, a custom tint from any colour, and **neon** themes (Neon, Sunset, Aurora, Synthwave, Festive) with glowing gradient highlights. Preferences > General. |
 | **Updates** | Pylon checks once a day whether a new version is out. On Windows, **Update now** downloads and runs the installer for you; on Linux and macOS it opens the download page. Menu > Check for updates. |
 | **Download subtitles** | `Shift+D`, or Find online in the Subtitles tab. Searches OpenSubtitles.com for the file and marks the subtitles made for that exact file. No setup needed. Without an account OpenSubtitles allows a few downloads a day; sign in with a free OpenSubtitles.com account in Preferences > Subtitles for your account's daily limit. |
 | **Read aloud** | Settings > Subtitles or `Shift+R`. Each line of the subtitle file is said as it comes up, with the voices your computer already has, in step with jumps, pauses, speed and subtitle timing. Pick the voice, speed and volume; sounds like [door slams] can be left out. Works with subtitle files (added, downloaded or next to the video), not subtitles stored inside the video. |
@@ -195,7 +206,7 @@ Windows: install 64-bit Python 3.10+, then double-click `setup.bat` in a clone o
 | Key | Action |
 | --- | --- |
 | Space | Play / pause |
-| Left / Right | Jump 10 s (with Ctrl: 1 min) |
+| Left / Right | Jump 10 s (with Ctrl: 1 min); change both in Preferences > Playback |
 | Up / Down | Volume |
 | M | Mute |
 | F or Enter | Fullscreen |
@@ -233,8 +244,8 @@ Mouse: click the video to play or pause, hold for 2× speed, double-click for fu
 
 ## Good to know
 
-* **Pylon is just a player.** It doesn't include, host or link to any films, shows, music or streams. Only play things you have the right to play.
-* **Your data stays on your computer.** History, resume points, presets, bookmarks and subtitle pairings are stored in `data.json` in `%APPDATA%\Pylon` (Windows), `~/.local/share/pylon` (Linux) or `~/Library/Application Support/Pylon` (macOS). The only time Pylon goes online by itself is a once-a-day update check: an anonymous request to GitHub for the list of Pylon releases. When you open the Cast menu, Pylon looks for Chromecasts on your local network. Nothing about you or your files is sent, and you can turn it off in Preferences > Privacy.
+* **Pylon is just a player.** It doesn't include or host any films, shows, music or streams. **Free TV channels…** only adds the address of a public list made by the iptv-org community when you ask for it. Only play things you have the right to play.
+* **Your data stays on your computer.** History, resume points, presets, bookmarks and subtitle pairings are stored in `data.json` in `%APPDATA%\Pylon` (Windows), `~/.local/share/pylon` (Linux) or `~/Library/Application Support/Pylon` (macOS). Pylon goes online only when you open something online (a stream, a Dailymotion link, a free TV list, a subtitle search) and for a once-a-day update check: an anonymous request to GitHub for the list of Pylon releases. When you open the Cast menu, Pylon looks for Chromecasts on your local network. Nothing about you or your files is sent, and you can turn it off in Preferences > Privacy.
 * **VLC location.** Pylon finds a normally installed VLC by itself. For a portable VLC use **Locate VLC folder…** (no restart needed), put it in a `VLC` folder next to Pylon, or set the `PYLON_VLC_DIR` environment variable.
 * **Some changes restart the video.** Changing the subtitle look or rotating restarts the video at the same spot, because VLC reads those settings when its engine starts.
 * **A web video won't open from the Open in VLC extension?** Many sites play their videos in an embedded player that comes from another site. If the extension sends Pylon the outer page, the video often won't play (VLC can't play it either). Find the embedded player's own link with a browser extension such as [checkIframe](https://github.com/CarlosAMolina/checkIframe) or Iframe QuickLink, open that link in its own tab, and send it to Pylon from there. Thanks to darklight9630-arch for the tip (#91).
