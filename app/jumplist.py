@@ -64,7 +64,8 @@ def recent_files(recent: list[dict], removed: set[str] = frozenset(), limit: int
     out = []
     for r in recent:
         p = r.get("path") or ""
-        if p and not is_url(p) and os.path.exists(p) and os.path.normcase(p) not in removed and p not in out:
+        network = p.startswith(("\\\\", "//"))      # not checked: an offline share would hold Pylon up
+        if p and not is_url(p) and (network or os.path.exists(p)) and os.path.normcase(p) not in removed and p not in out:
             out.append(p)
         if len(out) >= limit:
             break
@@ -75,8 +76,8 @@ class JumpList:
     """Keeps Pylon's jump list in step with Recently played. Every call is checked and does nothing if
     Windows says no, so a jump list problem never gets in the way of playing."""
 
-    def __init__(self):
-        self.enabled = sys.platform == "win32"
+    def __init__(self, enabled: bool = False):
+        self.enabled = enabled and sys.platform == "win32"     # main.py turns it on; checks leave it off
         self._last = None
 
     def update(self, recent: list[dict], icon_path: str = "") -> bool:

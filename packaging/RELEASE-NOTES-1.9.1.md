@@ -7,7 +7,7 @@ Nothing in this release opens a network port, asks for a permission or needs an 
 ### For the holidays
 - **Your year in Pylon.** Menu > **Your 2026 in Pylon**, or the card on the Home screen over the holidays. Hours of video and music, your top shows, films and songs, how many files you watched to the end and your busiest month. It's worked out on your computer from the history Pylon already keeps, and nothing is sent anywhere. **Save as a picture** puts it in Pictures\Pylon to share.
 - **Festive theme.** Preferences > General: deep pine green with red, gold and green highlights.
-- **Snow on the Home screen** from 1 December to 6 January. It only runs while Home is on screen, never over a video, and Preferences > Interface turns it off. Battery saver keeps it off.
+- **Snow on the Home screen** until 6 January, and again every December. It only runs while Home is on screen, never over a video, and Preferences > Interface turns it off. Battery saver keeps it off.
 
 ### New
 - **Dailymotion links play (#102).** Paste a Dailymotion watch page, a dai.ly short link or an embedded player link (geo.dailymotion.com/player/...?video=...) and it plays, with no yt-dlp and nothing to install. Pylon asks Dailymotion's own player for the video's stream, the same way the website does, and VLC plays it. Dailymotion's own subtitles show up in the Subtitles menu. If Dailymotion won't play a video (private, removed, not in your country), Pylon says why. YouTube still isn't supported.
@@ -22,13 +22,13 @@ Nothing in this release opens a network port, asks for a permission or needs an 
 - **Speed per folder.** Right-click > Speed > **Use 1.5x for every file in this folder** (for lectures and podcasts), and **Stop using** it again. A folder's speed wins over a preset's.
 - **Mini player.** Picture in picture comes in Small, Medium or Large (Preferences > Interface) and shows a thin progress line along its bottom edge while the controls are hidden.
 - **Library marks.** Folders in the library show "3 of 10 watched" (or "all watched") and how many files are **New**: arrived in the last two weeks and not played yet. New files are marked too. Right-click a folder > **Mark folder as watched** (or unwatched).
-- **Audiobooks.** .m4b files open in Pylon (and are offered in "Open with"), play with their chapters and pick up where you stopped. The sleep timer has **End of chapter**, which follows jumps and speed changes; in a file without chapters it stops at the end of the file instead.
+- **Audiobooks.** .m4b files open in Pylon (and are offered in "Open with"), play with their chapters and pick up where you stopped. The sleep timer has **Chapter end**, which follows jumps and speed changes; in a file without chapters it stops at the end of the file instead.
 - **Back up and restore.** Preferences > Privacy > **Back up settings and history…** saves settings, shortcuts, library folders, playlists, streams, bookmarks, presets and history in one file, without your OpenSubtitles password. **Restore from a backup…** puts them back, on this computer or another one.
 - **Portable mode.** Put an empty file called `portable` next to Pylon and it keeps everything in a "Pylon data" folder beside it instead of your user folder, for a USB stick. If that folder can't be written (Program Files), Pylon uses the usual place.
 - **High contrast theme.** Preferences > General: pure black, brighter secondary text and clear white edges.
 
 ### Improved
-- **Screen readers and the keyboard.** Every icon button has a name a screen reader can say. Tab reaches the cards on the Home screen, which show a clear outline, and Enter or Space opens them. Buttons, tick boxes and lists show where the keyboard focus is.
+- **Screen readers and the keyboard.** Every icon button has a name a screen reader can say. Tab reaches the cards on the Home screen, which show a clear outline, and Enter or Space opens them. Buttons and tick boxes show where the keyboard focus is.
 - The Home screen's key hints show your jump length.
 
 ### Downloads
@@ -41,6 +41,6 @@ Nothing in this release opens a network port, asks for a permission or needs an 
 Install VLC separately. Checksums are in `SHA256SUMS.txt`. Not affiliated with VideoLAN.
 
 ### Testing
-New automated checks for 1.9.1, in `tests/check_features_1_9_1.py` (31 tests): every kind of Dailymotion link, the player's answer and its errors, and the window looking the stream up first while the page link stays the file's name in Recent; iptv-org list addresses (the UK is "uk" there) and the picker; jump list quoting and which files go in it; thumbnail sheet times, file names and the picture's size; the holiday dates, the year's numbers (including files moved to the Recycle Bin) and the recap picture; snow that keeps falling inside the window; folder watched counts and New files; portable mode; screen reader names and Enter on a Home card; the Recycle Bin after a file ends (not when looping, and letting go of the last file first); jump lengths; Up next (hidden until the last 10 seconds, counting to the credits, cancel stops once); speed per folder; sleep at the end of a chapter; pause while minimized and keep on top; every new setting in Preferences, the confirmation before the Recycle Bin setting, and backup and restore without the password.
+New automated checks for 1.9.1, in `tests/check_features_1_9_1.py` (33 tests): every kind of Dailymotion link, the player's answer and its errors, and the window looking the stream up first while the page link stays the file's name in Recent; iptv-org list addresses (the UK is "uk" there) and the picker; jump list quoting and which files go in it; thumbnail sheet times, file names and the picture's size; the holiday dates, the year's numbers (including files moved to the Recycle Bin) and the recap picture; snow that keeps falling inside the window; folder watched counts and New files; portable mode; screen reader names and Enter on a Home card or button; the jump list left alone by the checks; the Recycle Bin after a file ends (not when looping, and letting go of the last file first); jump lengths; Up next (hidden until the last 10 seconds, counting to the credits, cancel stops once); speed per folder; sleep at the end of a chapter; pause while minimized and keep on top; every new setting in Preferences, the confirmation before the Recycle Bin setting, and backup and restore without the password.
 
-All 67 test files pass on Linux with real VLC 3.0, at 100% and 150% display scaling. The jump list and the Windows-only parts are checked on Windows before release.
+All 67 test files pass on Windows, and on Linux with real VLC 3.0 at 100% and 150% display scaling.

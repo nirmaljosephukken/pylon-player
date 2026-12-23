@@ -101,7 +101,7 @@ class HomePage(QScrollArea):
     def refresh(self):
         self._refresh_timer.stop()
         inner = QWidget()
-        inner.setObjectName("Home")
+        inner.setObjectName("HomePage")      # see-through, so the snow can fall behind it
         lay = QVBoxLayout(inner)
         lay.setContentsMargins(36, 22, 36, 36)
         lay.setSpacing(10)
@@ -169,7 +169,7 @@ class HomePage(QScrollArea):
         if old:
             old.deleteLater()
         self.setWidget(inner)
-        self.snow.raise_()
+        self.snow.lower()                         # behind the cards and text, never over them
 
     def _holiday_banner(self):
         """Merry Christmas, and a way into your year in Pylon (1 December to 6 January)."""

@@ -333,8 +333,9 @@ class LibraryPanel(MusicMixin, QueueMixin, QWidget):
         elif kind == "watched":          # least watched first, or (reversed) watched first
             files.sort(key=lambda p: bool(pos.get(p, {}).get("watched")) != rev)
         plays = self.store.data.get("plays", {})
+        budget = time.monotonic() + 0.25         # watched counts only while they're quick (slow or network drives)
         for d in dirs:
-            self._add_folder_item(d, note=len(dirs) <= 60)
+            self._add_folder_item(d, note=len(dirs) <= 60 and time.monotonic() < budget)
         now = time.time()
         for f in files:
             e = pos.get(f, {})

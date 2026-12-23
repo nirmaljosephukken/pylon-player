@@ -738,6 +738,16 @@ class RatioPicker(QWidget):
         self.buttons[(kind, key)].set_icon("eye" if self.is_shown(kind, key) else "eye_off")
 
 
+def _align_form_labels(page):
+    """Every label-and-box row on a Preferences page starts its boxes at the same place."""
+    labels = [w for f in page.findChildren(QFormLayout) for r in range(f.rowCount())
+              if (it := f.itemAt(r, QFormLayout.LabelRole)) is not None and (w := it.widget()) is not None]
+    if len(labels) > 1:
+        width = max(w.sizeHint().width() for w in labels)
+        for w in labels:
+            w.setMinimumWidth(width)
+
+
 class PreferencesDialog(QDialog):
     """Settings grouped in plain words, each with an info icon."""
 
@@ -791,6 +801,7 @@ class PreferencesDialog(QDialog):
         scroll.setFrameShape(QScrollArea.NoFrame)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         scroll.setWidget(page)
+        _align_form_labels(page)
         return scroll
 
     def _colour_button(self, name, colours, selected, callback):

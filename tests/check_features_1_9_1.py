@@ -136,11 +136,12 @@ class JumpLists(unittest.TestCase):
             self.assertEqual(jumplist.recent_files(recent, {os.path.normcase(a)}), [b])
             self.assertEqual(jumplist.recent_files(recent, limit=1), [a])
 
-    def test_does_nothing_off_windows(self):
-        j = jumplist.JumpList()
-        if sys.platform != "win32":
-            self.assertFalse(j.update([{"path": "/x.mkv"}]))
-            self.assertFalse(j.clear())
+    def test_off_unless_pylon_turns_it_on(self):
+        j = jumplist.JumpList()                      # a check's window never touches your real jump list
+        self.assertFalse(j.enabled)
+        self.assertFalse(j.update([{"path": "/x.mkv"}]))
+        self.assertFalse(j.clear())
+        self.assertEqual(jumplist.JumpList(enabled=True).enabled, sys.platform == "win32")
 
 
 class ThumbnailSheets(unittest.TestCase):
@@ -232,12 +233,22 @@ class Marks(unittest.TestCase):
             old = time.time() - 40 * 86400
             os.utime(files[0], (old, old))
             pos = {files[1]: {"watched": True}, files[2]: {"watched": True}}
-            w, n, new = library_marks.folder_summary(t, pos, {})
+            # by modified time here: on Windows Pylon also counts when the file was created, which is now
+            with patch.object(library_marks, "_arrived", lambda st: st.st_mtime):
+                w, n, new = library_marks.folder_summary(t, pos, {})
             self.assertEqual((w, n), (2, 4))
             self.assertEqual(new, 1)                        # E04: new and never played (E01 is old)
             self.assertEqual(library_marks.folder_note(2, 4, 1), "   2 of 4 watched  ·  1 new")
             self.assertEqual(library_marks.folder_note(4, 4, 0), "   all watched")
             self.assertEqual(library_marks.folder_note(0, 4, 0), "")
+
+    def test_windows_counts_a_copied_file_as_new(self):
+        class St:
+            st_mtime, st_ctime, st_birthtime = 1000.0, 1000.0, 5000.0
+        with patch.object(library_marks.os, "stat", lambda _p: St), patch.object(library_marks.sys, "platform", "win32"):
+            self.assertEqual(library_marks.arrived("x.mkv"), 5000.0)
+        with patch.object(library_marks.os, "stat", lambda _p: St), patch.object(library_marks.sys, "platform", "linux"):
+            self.assertEqual(library_marks.arrived("x.mkv"), 1000.0)
 
     def test_portable_mode(self):
         with tempfile.TemporaryDirectory() as t:
@@ -398,6 +409,34 @@ class WindowFeatures(unittest.TestCase):
         r._deliver(2, "https://dai.ly/new", ("s", "t", []))
         self.assertEqual(got, ["https://dai.ly/new"])
 
+    def test_enter_on_home_buttons(self):
+        """Tab can reach Home's buttons and cards: Enter or Space opens them there, instead of going
+        full screen or pausing. Anywhere else the keys keep their usual job."""
+        from app import window_actions
+        w = self.win
+        w.show()
+        w.show_home()
+        QApplication.processEvents()
+        self.addCleanup(w.hide)
+        b = QPushButton("Open file", w.home.widget())
+        b.show()
+        clicks = []
+        b.clicked.connect(lambda: clicks.append(1))
+        with patch.object(window_actions.QApplication, "focusWidget", staticmethod(lambda: b)), \
+                patch.object(w, "open_file_dialog", lambda *a, **k: clicks.append("dialog")):
+            w.do("fullscreen_enter")
+            w.do("play_pause")
+        self.assertEqual(clicks, [1, 1])
+        self.assertFalse(w.isFullScreen())
+        other = QPushButton("chip", w.sidebar)
+        with patch.object(window_actions.QApplication, "focusWidget", staticmethod(lambda: other)), \
+                patch.object(w, "open_file_dialog", lambda *a, **k: clicks.append("play")):
+            other.clicked.connect(lambda: clicks.append("chip"))
+            w.do("play_pause")
+        self.assertEqual(clicks, [1, 1, "play"])                 # Space did its usual job there
+        b.deleteLater()
+        other.deleteLater()
+
     def test_up_next(self):
         w, e = self.win, self.win.engine
         e.current = str(self.ep1)
@@ -413,8 +452,13 @@ class WindowFeatures(unittest.TestCase):
         self.t[0] = 1_400_000 - 7_200
         w._upnext_tick()
         self.assertFalse(w.bottom.upnext.isHidden())
-        self.assertIn("Up next: Show · S01E02", w.bottom.upnext.text())
         self.assertIn("8 s", w.bottom.upnext.text())
+        # a small window shows only the countdown; a wide one names the episode too
+        self.assertEqual(w.bottom.upnext.text(), "Up next  ·  8 s")
+        with patch.object(type(w.stage), "width", lambda _s: 1400):
+            w._upnext_tick()
+        self.assertIn("Up next: Show · S01E02", w.bottom.upnext.text())
+        self.assertTrue(w.bottom.resume.isHidden())             # never both chips at once
         w._upnext_cancelled()
         self.assertTrue(w.bottom.upnext.isHidden())
         self.assertTrue(w.stop_after_this(str(self.ep1)))

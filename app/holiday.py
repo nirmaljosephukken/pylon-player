@@ -64,7 +64,7 @@ class Snowfall(QWidget):
 
     def start(self):
         self.show()
-        self.raise_()
+        self.lower()                  # behind the page: cards and text stay clear
         if not self._timer.isActive():
             self._timer.start()
 
@@ -227,11 +227,13 @@ def recap_image(stats: dict, accent: str, scale: float = 1.0) -> QImage:
     rng = random.Random(stats["year"])            # the same snow every time for the same year
     for _ in range(90):
         c = QColor(255, 255, 255)
-        c.setAlphaF(rng.uniform(0.15, 0.6))
+        fx, fy = rng.uniform(0, RECAP_W), rng.uniform(0, RECAP_H)
+        inside = 40 < fx < RECAP_W - 40 and 40 < fy < RECAP_H - 40    # faint where the words are
+        c.setAlphaF(rng.uniform(0.05, 0.16) if inside else rng.uniform(0.15, 0.6))
         p.setPen(Qt.NoPen)
         p.setBrush(c)
         r = rng.uniform(1, 3)
-        p.drawEllipse(QPointF(rng.uniform(0, RECAP_W), rng.uniform(0, RECAP_H)), r, r)
+        p.drawEllipse(QPointF(fx, fy), r, r)
     red, gold = QColor("#E2463C"), QColor("#F2C14E")
     acc = QColor(accent)
 
@@ -249,8 +251,9 @@ def recap_image(stats: dict, accent: str, scale: float = 1.0) -> QImage:
     text(48, 74, 624, f"Your {stats['year']} in Pylon", 44, light, True)
     text(48, 140, 624, "Merry Christmas, and thank you for watching with Pylon.", 18, muted)
     y = 196
-    tiles = ((hours_text(stats["video_hours"]), "of video"), (hours_text(stats["music_hours"]), "of music"),
-             (f"{stats['finished']:,}", "watched to the end"))
+    second = ((hours_text(stats["music_hours"]), "of music") if stats["music_hours"] or not stats["episodes"]
+              else (f"{stats['episodes']:,}", "episodes"))            # no music this year: no "0 minutes" tile
+    tiles = ((hours_text(stats["video_hours"]), "of video"), second, (f"{stats['finished']:,}", "watched to the end"))
     for i, (big, small) in enumerate(tiles):
         x = 48 + i * 212
         p.setPen(Qt.NoPen)
@@ -307,11 +310,15 @@ class YearDialog(QDialog):
         row.addWidget(close)
         lay.addLayout(row)
         scr = (win.screen().availableGeometry().height() if win.screen() else 900) - 120
-        h = max(420, min(recap_height(self.stats), scr))
-        self.resize(int(h * RECAP_W / RECAP_H) + 32, h + 64)
+        rh = recap_height(self.stats)
+        h = max(420, min(rh, scr))
+        self.resize(int(h * RECAP_W / rh) + 32, h + 64)          # the picture's own shape, no empty bands
+        self._img = None
 
     def image(self) -> QImage:
-        return recap_image(self.stats, theme.accent(), self.devicePixelRatioF() or 1.0)
+        if self._img is None:                                     # drawn once, not on every repaint
+            self._img = recap_image(self.stats, theme.accent(), max(1.0, self.devicePixelRatioF() or 1.0) * 1.5)
+        return self._img
 
     def save(self):
         from .window_actions import snapshot_dir

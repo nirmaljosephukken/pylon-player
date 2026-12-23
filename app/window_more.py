@@ -3,6 +3,7 @@ links (#102), free TV lists from iptv-org (#105), a thumbnail sheet of the whole
 Windows jump list, pause while minimized, keep the window on top, your own jump lengths, and for the
 holidays your year in Pylon."""
 import os
+import sys
 import threading
 import time
 
@@ -79,8 +80,8 @@ class MiniProgress(QWidget):
     """A floating 3-pixel line over the bottom of the video (Qt can't draw over VLC's own window)."""
     HEIGHT = 3
 
-    def __init__(self):
-        super().__init__(None, overlay.flags())
+    def __init__(self, parent=None):
+        super().__init__(parent, overlay.flags())        # a child of the window, so it stays above it
         self.setAttribute(Qt.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WA_TransparentForMouseEvents)
         self.value = 0.0
@@ -116,7 +117,7 @@ class MoreMixin:
         self._upnext_stop = ""               # the file after which Up next was cancelled: stop there
         self.bottom.upnext_clicked.connect(lambda: self.play_next(user=True))
         self.bottom.upnext_cancel.connect(self._upnext_cancelled)
-        self.mini_line = MiniProgress()      # the mini player's always-there progress line
+        self.mini_line = MiniProgress(self)      # the mini player's always-there progress line
         self._sleep_chapter_end = None       # the sleep timer waits for this chapter end (ms), if set
         self._on_top_now = False             # the window is kept above other apps
         self._bin_pending = ""               # a finished file waiting to go to the Recycle Bin (#107)
@@ -139,7 +140,12 @@ class MoreMixin:
         self.store.setting_changed.connect(self._more_setting_changed)
         self.installEventFilter(_StateFilter(self))
         self.engine.state_changed.connect(lambda _s: self.apply_on_top())
-        QTimer.singleShot(4000, self.update_jump_list)
+
+    def start_jump_list(self):
+        """Only the real Pylon (main.py) keeps the Windows jump list, never a check's test window."""
+        self.jumplist.enabled = sys.platform == "win32"
+        if self.jumplist.enabled:
+            self._jump_timer.start(4000)
 
     def _more_actions(self, quiet) -> dict:
         return {
@@ -224,6 +230,7 @@ class MoreMixin:
         line.set_value(e.time() / max(1, e.length()))
         if not line.isVisible():
             line.show()
+            line.raise_()
 
     # ================================================================ Up next
     def upcoming(self):
@@ -260,7 +267,12 @@ class MoreMixin:
                 if name:
                     show = f"Up next: {name}  ·  {max(1, int(left / 1000 + 0.99))} s"
         if show:
-            b.upnext.setText(b.upnext.fontMetrics().elidedText(show, Qt.ElideMiddle, 360))
+            room = min(360, self.stage.width() - 640)        # what the bar has left beside its buttons
+            if room < 150:                                   # a small window: just the countdown
+                show = "Up next  ·  " + show.rsplit("  ·  ", 1)[-1]
+            b.upnext.setText(b.upnext.fontMetrics().elidedText(show, Qt.ElideMiddle, max(150, room)))
+            self._resume_until = 0                           # one chip at a time at the end of a file
+            b.resume.hide()
             if b.upnext.isHidden():
                 b.upnext.show()
                 b.upnext_x.show()

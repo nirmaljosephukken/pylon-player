@@ -5,7 +5,7 @@ import os
 import sys
 import time
 
-from .util import is_media, list_media
+from .util import is_media
 
 NEW_DAYS = 14             # a file counts as new for this long after it arrives, until it's played
 MAX_FOLDER_FILES = 400    # bigger folders aren't counted (a slow network drive stays quick to browse)
@@ -19,7 +19,13 @@ def arrived(path: str) -> float:
         st = os.stat(path)
     except OSError:
         return 0.0
-    return max(st.st_mtime, st.st_ctime) if sys.platform == "win32" else st.st_mtime
+    return _arrived(st)
+
+
+def _arrived(st) -> float:
+    if sys.platform == "win32":
+        return max(st.st_mtime, getattr(st, "st_birthtime", 0.0) or st.st_ctime)
+    return st.st_mtime
 
 
 def is_new(path: str, positions: dict, plays: dict, now: float | None = None) -> bool:
@@ -30,17 +36,27 @@ def is_new(path: str, positions: dict, plays: dict, now: float | None = None) ->
 
 def folder_summary(folder: str, positions: dict, plays: dict) -> tuple[int, int, int]:
     """(watched, files, new) for the media files right inside a folder; (0, 0, 0) if it's too big to count."""
+    # One directory read: on Windows the listing already carries each file's times, so a big or network
+    # folder costs no extra disk trips per file.
     try:
-        files = list_media(folder)
+        with os.scandir(folder) as it:
+            entries = [e for e in it if is_media(e.name) and e.is_file()]
     except OSError:
         return 0, 0, 0
-    files = [f for f in files if is_media(f)]
-    if not files or len(files) > MAX_FOLDER_FILES:
+    if not entries or len(entries) > MAX_FOLDER_FILES:
         return 0, 0, 0
     now = time.time()
-    watched = sum(1 for f in files if positions.get(f, {}).get("watched"))
-    new = sum(1 for f in files if is_new(f, positions, plays, now))
-    return watched, len(files), new
+    watched = new = 0
+    for e in entries:
+        f = os.path.join(folder, e.name)
+        if positions.get(f, {}).get("watched"):
+            watched += 1
+        if f not in positions and f not in plays:
+            try:
+                new += now - _arrived(e.stat()) < NEW_DAYS * 86400
+            except OSError:
+                pass
+    return watched, len(entries), new
 
 
 def folder_note(watched: int, total: int, new: int) -> str:

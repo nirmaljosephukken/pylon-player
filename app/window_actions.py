@@ -4,7 +4,7 @@ import os
 import time
 
 from PySide6.QtCore import QStandardPaths, Qt
-from PySide6.QtWidgets import QAbstractItemView, QApplication, QLineEdit
+from PySide6.QtWidgets import QAbstractButton, QAbstractItemView, QApplication, QLineEdit
 
 from . import APP_NAME
 from .engine import NAV_ACTIVATE, NAV_DOWN, NAV_LEFT, NAV_RIGHT, NAV_UP
@@ -42,9 +42,13 @@ class ActionsMixin:
         """Run a named action (a shortcut, a menu entry, a button) and show what it did."""
         e = self.engine
         fw = QApplication.focusWidget()
-        if action in ("fullscreen_enter", "play_pause") and hasattr(fw, "activate_by_key") and fw.isVisible():
-            fw.activate_by_key()             # a Home card that Tab reached opens with Enter or Space (1.9.1)
-            return
+        if action in ("fullscreen_enter", "play_pause") and fw is not None and fw.isVisible() and self.home.isAncestorOf(fw):
+            if hasattr(fw, "activate_by_key"):
+                fw.activate_by_key()         # a Home card that Tab reached opens with Enter or Space (1.9.1)
+                return
+            if isinstance(fw, QAbstractButton):
+                fw.click()                   # and so does a Home button (Open file...), not fullscreen
+                return
         if action in self.MENU_KEYS and e.in_menu() and not self._typing(action):
             e.navigate(self.MENU_KEYS[action])
             self._poke(1)

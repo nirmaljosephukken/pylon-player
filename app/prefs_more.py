@@ -160,7 +160,9 @@ def import_backup(dlg):
     win = dlg.win
     win.apply_theme()
     win.install_shortcuts()
+    win.library.refresh_library()
     win.library.refresh_streams()
     win.library.refresh_playlists()
+    win.home.refresh()
     dlg.accept()
     win.toast("Backup restored")

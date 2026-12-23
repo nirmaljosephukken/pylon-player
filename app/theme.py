@@ -181,7 +181,7 @@ def stylesheet() -> str:
         background: {SURFACE}; border: 1px solid {BORDER}; border-radius: {RADIUS}px; padding: 5px 8px;
         selection-background-color: {a}; selection-color: {on_accent()}; }}
     QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{ border-color: {a}; }}
-    QPushButton:focus, QCheckBox:focus, QRadioButton:focus, QToolButton:focus, QListWidget:focus, QTreeWidget:focus {{ outline: none; border: 1px solid {a}; }}
+    QPushButton:focus, QCheckBox:focus, QRadioButton:focus, QToolButton:focus {{ outline: none; border: 1px solid {a}; }}
     QTextBrowser, QTextEdit {{ background: {SURFACE}; color: {TEXT}; border: 1px solid {BORDER}; border-radius: {RADIUS}px; padding: 8px; }}
     QComboBox::drop-down {{ border: none; width: 18px; }}
     QComboBox QAbstractItemView {{ background: {SURFACE}; border: 1px solid {BORDER}; selection-background-color: {SURFACE_HI}; selection-color: {a}; outline: 0; }}
