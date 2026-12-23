@@ -93,7 +93,7 @@ class MusicPresence(unittest.TestCase):
             songs = {}
             for i in range(3):
                 p = os.path.join(d, f"{i}.mp3")
-                open(p, "w").close()
+                open(p, "w", encoding="utf-8").close()
                 songs[p] = {"artist": "A", "album": "B", "track": i + 1}
             m.songs = songs
             checks = []

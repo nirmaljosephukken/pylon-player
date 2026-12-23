@@ -89,10 +89,10 @@ def ratio_label(value: str) -> str:
 
 DEFAULT_SHORTCUTS = {
     "play_pause": ("Play / pause", "Space"),
-    "seek_fwd": ("Jump forward 10s", "Right"),
-    "seek_back": ("Jump back 10s", "Left"),
-    "seek_fwd_long": ("Jump forward 1 min", "Ctrl+Right"),
-    "seek_back_long": ("Jump back 1 min", "Ctrl+Left"),
+    "seek_fwd": ("Jump forward (10 s, or as set in Preferences)", "Right"),
+    "seek_back": ("Jump back (10 s, or as set in Preferences)", "Left"),
+    "seek_fwd_long": ("Long jump forward (1 min, or as set)", "Ctrl+Right"),
+    "seek_back_long": ("Long jump back (1 min, or as set)", "Ctrl+Left"),
     "frame_next": ("Next frame", "E"),
     "frame_prev": ("Previous frame", "Shift+E"),
     "vol_up": ("Volume up", "Up"),
@@ -152,6 +152,8 @@ DEFAULT_SHORTCUTS = {
     "record": ("Record the stream on or off", ""),
     "trash": ("Move this file to the Recycle Bin (Trash)", ""),
     "window_fit": ("Window size to the video", ""),
+    "thumb_sheet": ("Save a thumbnail sheet of the video", ""),
+    "year_recap": ("Your year in Pylon", ""),
 }
 
 DEFAULT_SETTINGS = {
@@ -221,7 +223,16 @@ DEFAULT_SETTINGS = {
     "denoise": False,           # reduce noise (VLC's hqdn3d filter)
     "sleep_action": "pause",    # what the sleep timer does: pause, quit, sleep or shutdown
     "sleep_fade": True,         # turn the sound down over the last minute before the sleep timer ends
-    "fit_window": False,        # size the window to each new video (not maximized or full screen)
+    "fit_window": False,
+    "auto_trash": "",           # a file that plays to the end goes to the Recycle Bin: "", "videos" or "all" (#107)
+    "pause_minimized": False,   # pause a video while the window is minimized, and carry on when it's back
+    "on_top": "never",          # keep the window above other apps: never, always, or while a video plays
+    "jump_short": 10,           # seconds the Left and Right keys jump
+    "jump_long": 60,            # seconds Ctrl+Left and Ctrl+Right jump
+    "sheet_grid": "4x4",        # thumbnail sheet: columns x rows (thumb_sheet.SHEET_GRIDS)
+    "holiday_snow": True,
+    "pip_width": 480,           # picture in picture (the mini player): 320, 480 or 640 wide
+    "pip_progress": True,       # a thin progress line along its bottom edge, always shown       # light snow over the Home screen from 1 December to 6 January        # size the window to each new video (not maximized or full screen)
     "fullscreen_screen": "",    # the screen full screen goes to, by name; "" = the one the window is on
     "rtx_upscale": False,              # Windows: VLC's Super Resolution upscaling (#42)
     "sub_site_star": "",        # preferred subtitle site, starred in Find online; "" = none (#54)
@@ -317,6 +328,9 @@ class Store(QObject):
             "listen_hidden": {},     # album key or song path -> when it was removed from Continue listening (#55)
             "presets": {},           # name -> settings dict
             "folder_preset": {},     # folder -> preset name
+            "folder_speed": {},      # folder -> playback speed for every file there (1.9.1)
+            "year_extra": {},
+            "folder_seen": {},       # library folder -> when you last looked in it, for "New" episodes        # year -> what files moved to the Recycle Bin add to the year's recap
             "show_skips": {},        # folder -> {"intro": ms, "credits": ms}: skipped in every file there
             "bookmarks": {},         # path -> [{t, name}]
             "playlists": {},         # name -> [paths]

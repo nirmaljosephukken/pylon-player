@@ -125,6 +125,7 @@ def main():
     startup.mark("Creating main window")
     win = MainWindow(store)
     win.show()
+    win.start_jump_list()
     startup.mark("Main window shown")
     app.file_opened.connect(lambda p: win.open_paths([p]))   # macOS: Finder "Open with"
     app._ready = True

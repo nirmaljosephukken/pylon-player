@@ -26,25 +26,25 @@ class MacLauncher(unittest.TestCase):
                 python = resources / f'python-{arch}/bin/python3'
                 python.parent.mkdir(parents=True)
                 if not missing:
-                    python.write_text('#!/bin/sh\nexit 0\n', newline='\n')
+                    python.write_text('#!/bin/sh\nexit 0\n', newline='\n', encoding='utf-8')
                     python.chmod(0o755)
             vlc_folder = folder / 'VLC.app'
             lib = vlc_folder / 'Contents/MacOS/lib/libvlc.dylib'
             lib.parent.mkdir(parents=True)
             lib.touch()
             # Replace only OS tools; execute the actual launcher's control flow.
-            script = (ROOT / 'packaging/macos/Pylon-launcher.sh').read_text()
+            script = (ROOT / 'packaging/macos/Pylon-launcher.sh').read_text(encoding="utf-8")
             script = script.replace('$(uname -m)', f'$(printf %s {process})')
             script = script.replace('/usr/sbin/sysctl -n hw.optional.arm64', f'printf %s {hardware}')
             script = script.replace('/usr/bin/file "$VLC_LIB"', f'printf %s {vlc}')
             shim = folder / 'arch'
-            shim.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n', newline='\n')
+            shim.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n', newline='\n', encoding='utf-8')
             shim.chmod(0o755)
             script = script.replace('/usr/bin/arch', '"' + shell_path(shim) + '"')
             executable.write_bytes(script.encode())
             env = dict(os.environ, PYLON_VLC_DIR=shell_path(vlc_folder))
             return subprocess.run([BASH, shell_path(executable), 'movie with spaces.mkv'],
-                                  env=env, text=True, capture_output=True, timeout=15)
+                                  env=env, text=True, encoding="utf-8", errors="replace", capture_output=True, timeout=15)
 
     def test_rosetta_uses_arm_for_arm_vlc(self):
         result = self.launch('1', 'x86_64', 'arm64')

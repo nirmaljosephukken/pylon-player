@@ -5,7 +5,7 @@ Unicode true
 !include "FileFunc.nsh"
 
 !define APP "Pylon"
-!define VERSION "1.9.0"
+!define VERSION "1.9.1"
 !ifndef SRC
   !define SRC "Pylon"
 !endif

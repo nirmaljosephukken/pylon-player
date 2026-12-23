@@ -24,6 +24,9 @@ THEMES = {
     "dark":     {"name": "Dark",          "BG": "#0E0E0E", "PANEL": "#171717", "SURFACE": "#212121", "SURFACE_HI": "#2A2A2A", "BORDER": "#2F2F2F"},
     "black":    {"name": "Pitch black",   "BG": "#000000", "PANEL": "#0A0A0A", "SURFACE": "#151515", "SURFACE_HI": "#1E1E1E", "BORDER": "#262626"},
     "warm":     {"name": "Warm grey",     "BG": "#13110F", "PANEL": "#1C1916", "SURFACE": "#26221E", "SURFACE_HI": "#302B26", "BORDER": "#3A332C"},
+    # 1.9.1: easier to see. Pure black, light grey text instead of dim grey, and clear white edges
+    "contrast": {"name": "High contrast", "BG": "#000000", "PANEL": "#000000", "SURFACE": "#0D0D0D", "SURFACE_HI": "#262626",
+                 "BORDER": "#C8C8C8", "MUTED": "#DADADA", "FAINT": "#B4B4B4"},
     "midnight": {"name": "Midnight blue", "BG": "#0A0E16", "PANEL": "#101725", "SURFACE": "#182133", "SURFACE_HI": "#202B40", "BORDER": "#29354B"},
     # Neon themes: their own accent colours (a gradient plus a second accent) and a soft glow.
     # The video area stays black; only the controls, panels and highlights light up.
@@ -38,6 +41,10 @@ THEMES = {
     "synthwave": {"name": "Synthwave", "BG": "#0A0720", "PANEL": "#120C2E", "SURFACE": "#1D1545", "SURFACE_HI": "#271C57",
                   "BORDER": "#352868", "panel_grad": ("#1C1040", "#0C0822"),
                   "vibe": {"stops": ["#FF2E97", "#B84DFF", "#4D7CFF"], "accent2": "#2DE2E6", "glow": True}},
+    # 1.9.1, for the holidays: deep pine green, with red, gold and green highlights
+    "festive":   {"name": "Festive", "BG": "#060D09", "PANEL": "#0A1710", "SURFACE": "#112419", "SURFACE_HI": "#173022",
+                  "BORDER": "#21402E", "panel_grad": ("#0F2418", "#070E0A"),
+                  "vibe": {"stops": ["#E2463C", "#F2C14E", "#3FBF6A"], "accent2": "#F2C14E", "glow": True}},
 }
 _theme = "dark"
 _vibe = None          # the neon theme's colours while one is active
@@ -58,10 +65,11 @@ def tint_palette(color: str) -> dict:
 
 def set_theme(name: str, tint: str = ""):
     """Switch the background palette: a key of THEMES, or "custom" with a tint colour."""
-    global BG, PANEL, SURFACE, SURFACE_HI, BORDER, _theme, _vibe, _panel_grad
+    global BG, PANEL, SURFACE, SURFACE_HI, BORDER, MUTED, FAINT, _theme, _vibe, _panel_grad
     pal = tint_palette(tint) if name == "custom" and tint else THEMES.get(name, THEMES["dark"])
     _theme = name if (name in THEMES or (name == "custom" and tint)) else "dark"
     BG, PANEL, SURFACE, SURFACE_HI, BORDER = pal["BG"], pal["PANEL"], pal["SURFACE"], pal["SURFACE_HI"], pal["BORDER"]
+    MUTED, FAINT = pal.get("MUTED", "#9B9B9B"), pal.get("FAINT", "#5E5E5E")   # brighter in High contrast
     _vibe = pal.get("vibe")
     _panel_grad = pal.get("panel_grad")
 
@@ -173,6 +181,7 @@ def stylesheet() -> str:
         background: {SURFACE}; border: 1px solid {BORDER}; border-radius: {RADIUS}px; padding: 5px 8px;
         selection-background-color: {a}; selection-color: {on_accent()}; }}
     QLineEdit:focus, QComboBox:focus, QSpinBox:focus {{ border-color: {a}; }}
+    QPushButton:focus, QCheckBox:focus, QRadioButton:focus, QToolButton:focus {{ outline: none; border: 1px solid {a}; }}
     QTextBrowser, QTextEdit {{ background: {SURFACE}; color: {TEXT}; border: 1px solid {BORDER}; border-radius: {RADIUS}px; padding: 8px; }}
     QComboBox::drop-down {{ border: none; width: 18px; }}
     QComboBox QAbstractItemView {{ background: {SURFACE}; border: 1px solid {BORDER}; selection-background-color: {SURFACE_HI}; selection-color: {a}; outline: 0; }}

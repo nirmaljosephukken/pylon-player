@@ -98,7 +98,7 @@ class OrderStreamsEq(unittest.TestCase):
         self.assertFalse(any("sidebar" in v[0].lower() for v in DEFAULT_SHORTCUTS.values()))
 
     def test_appimage_ignores_system_qt_addons(self):
-        apprun = (ROOT / "packaging/linux/AppRun").read_text()
+        apprun = (ROOT / "packaging/linux/AppRun").read_text(encoding="utf-8")
         self.assertIn("QT_PLUGIN_PATH", apprun.split("exec ")[0].split("unset", 1)[1])
 
 

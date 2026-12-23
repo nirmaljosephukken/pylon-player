@@ -29,6 +29,7 @@ from .widgets import IconButton, JumpBox, SeekPreview, Toast
 from .window_actions import ActionsMixin
 from .window_extras import ExtrasMixin
 from .window_menus import MenusMixin
+from .window_more import MoreMixin
 from .window_panels import PanelsMixin
 from .play_queue import PlayQueue
 from .window_playback import PlaybackMixin, StreamProbe
@@ -59,7 +60,7 @@ MEDIA_KEYS = {Qt.Key_MediaTogglePlayPause: "toggle", Qt.Key_MediaPlay: "toggle",
 # which is what the keypad's + and the + key of many keyboards send (#39).
 SHORTCUT_ALIASES = {"Return": "Enter", "Ctrl+=": "Ctrl++"}
 
-class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMixin, ExtrasMixin, QMainWindow):
+class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMixin, ExtrasMixin, MoreMixin, QMainWindow):
     def __init__(self, store):
         super().__init__()
         # Window state that Qt events can read before the rest is built, or that is set on first use.
@@ -983,8 +984,8 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
             if self.isMaximized():
                 self.showNormal()
             scr = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
-            w = 480
-            h = 270
+            w = int(self.store.setting("pip_width") or 480)      # the mini player's size (1.9.1)
+            h = w * 9 // 16
             self._set_frameless(True)          # borderless: drag to move, edges to resize (#42)
             self.setMinimumSize(320, 180)
             self.resize(w, h)
@@ -1000,7 +1001,7 @@ class MainWindow(SystemMixin, MenusMixin, PanelsMixin, PlaybackMixin, ActionsMix
             self.video.unsetCursor()
             self._set_frameless(False)
             self.setMinimumSize(640, 400)
-            self._topmost(False)
+            self._topmost(self._on_top_now)
             self._restore_frame(st["flags"])
             self.restoreGeometry(st["geo"])
             if st["max"]:

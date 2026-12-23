@@ -78,7 +78,7 @@ class Base(unittest.TestCase):
 class RecentMenu(Base):
     def fill_recent(self):
         f = str(self.dir / "Show S01E01.mkv")
-        open(f, "w").close()
+        open(f, "w", encoding="utf-8").close()
         self.store.data["recent"] = [{"path": f, "t": 1}, {"path": "http://tv.test/news.m3u8", "t": 2}]
         self.store.data["positions"][f] = {"pos": 10, "len": 100}
         self.lib.refresh_recent()

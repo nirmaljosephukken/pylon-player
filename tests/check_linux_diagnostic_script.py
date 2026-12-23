@@ -33,16 +33,16 @@ echo 'simulated player startup'
 exit STATUS
 APP
 chmod +x squashfs-root/AppRun
-""".replace('STATUS', str(status)), newline='\n')
+""".replace('STATUS', str(status)), newline='\n', encoding='utf-8')
                 image.chmod(0o755)
                 env = dict(os.environ, TMPDIR=shell_path(root))
                 result = subprocess.run([BASH, shell_path(ROOT / 'packaging/linux/diagnose-startup.sh'),
-                                         shell_path(image)], env=env, text=True, capture_output=True, timeout=15)
+                                         shell_path(image)], env=env, text=True, encoding="utf-8", errors="replace", capture_output=True, timeout=15)
                 self.assertEqual(result.returncode, status, result.stderr + result.stdout)
                 reports = list(root.glob('pylon-startup-*'))
                 self.assertEqual(len(reports), 1)
-                self.assertIn('simulated player startup', (reports[0] / 'startup-console.txt').read_text())
-                self.assertIn(f'Exit status: {status}', (reports[0] / 'exit-status.txt').read_text())
+                self.assertIn('simulated player startup', (reports[0] / 'startup-console.txt').read_text(encoding="utf-8"))
+                self.assertIn(f'Exit status: {status}', (reports[0] / 'exit-status.txt').read_text(encoding="utf-8"))
                 self.assertTrue((reports[0] / 'system.txt').is_file())
 
 

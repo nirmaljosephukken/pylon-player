@@ -739,6 +739,8 @@ class FourthPass(unittest.TestCase):
                 e.player = player
                 with patch.object(engine, "vlc", REAL_VLC):
                     self.assertEqual([(i, n.strip(), t) for i, n, t in e.chapters()], [(0, "Opening", 0), (1, "Part A", 4000)])
+                    for _ in range(2_000):              # warm up first: the player's own buffers settle
+                        e.chapters()
                     before = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
                     for _ in range(30_000):
                         e.chapters()

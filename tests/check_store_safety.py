@@ -144,7 +144,7 @@ class WindowSafety(unittest.TestCase):
     def test_subtitle_pairing_can_be_removed(self):
         win = self.window()
         video = os.path.join(self.temp.name, "Show S01E01.mkv")
-        open(video, "w").close()
+        open(video, "w", encoding="utf-8").close()
         win.engine.current = video
         self.store.data["sub_map"][video] = os.path.join(self.temp.name, "old.srt")
         dlg = SubtitleDialog(win, scope="file")
@@ -209,19 +209,19 @@ class Logs(unittest.TestCase):
             with patch.object(paths, "APP_ROOT", d):
                 self.assertEqual(paths.log_dir(), os.path.join(d, "logs"))
                 big = os.path.join(d, "logs", "vlc.log")
-                with open(big, "w") as f:
+                with open(big, "w", encoding="utf-8") as f:
                     f.write("x" * 50)
                 paths.rotate(big, 10)
                 self.assertFalse(os.path.exists(big))
                 self.assertTrue(os.path.exists(big + ".previous"))
             data = os.path.join(d, "data.json")
             self.assertEqual(store_mod.saved_setting("vlc_dir", data), "")          # no file yet
-            with open(data + ".bak", "w") as f:
+            with open(data + ".bak", "w", encoding="utf-8") as f:
                 json.dump({"settings": {"vlc_dir": "/opt/vlc"}}, f)
-            with open(data, "w") as f:
+            with open(data, "w", encoding="utf-8") as f:
                 f.write("{not json")
             self.assertEqual(store_mod.saved_setting("vlc_dir", data), "/opt/vlc")  # the last good copy
-            with open(data, "w") as f:
+            with open(data, "w", encoding="utf-8") as f:
                 json.dump({"settings": {"vlc_dir": 5}}, f)
             self.assertEqual(store_mod.saved_setting("vlc_dir", data), "")          # wrong type: default
 

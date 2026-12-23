@@ -131,6 +131,8 @@ class BottomBar(OverlayWindow):
     mute_clicked = Signal()
     resume_clicked = Signal()
     skip_clicked = Signal()            # "Skip intro" while a chapter called Opening or Intro plays
+    upnext_clicked = Signal()          # "Up next: ..." in the last seconds of an episode: play it now
+    upnext_cancel = Signal()           # its ✕: stop after this one instead
     speed_clicked = Signal()
     time_clicked = Signal()            # type a time to jump to
 
@@ -183,6 +185,16 @@ class BottomBar(OverlayWindow):
         self.skip.setFocusPolicy(Qt.NoFocus)
         self.skip.clicked.connect(self.skip_clicked)
         self.skip.hide()
+        self.upnext = QPushButton("")
+        self.upnext.setObjectName("ResumeChip")
+        self.upnext.setCursor(Qt.PointingHandCursor)
+        self.upnext.setFocusPolicy(Qt.NoFocus)
+        self.upnext.setToolTip("Play the next one now")
+        self.upnext.clicked.connect(self.upnext_clicked)
+        self.upnext.hide()
+        self.upnext_x = IconButton("close", "Don't play the next one: stop after this", size=14, box=24)
+        self.upnext_x.clicked.connect(self.upnext_cancel)
+        self.upnext_x.hide()
 
         self.speed = QPushButton("1x")
         self.speed.setObjectName("Chip")
@@ -213,6 +225,8 @@ class BottomBar(OverlayWindow):
         row.addWidget(self.resume)
         row.addSpacing(6)
         row.addWidget(self.skip)
+        row.addWidget(self.upnext)
+        row.addWidget(self.upnext_x)
         row.addStretch(1)
         row.addWidget(self.speed)
         row.addSpacing(4)

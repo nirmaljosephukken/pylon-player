@@ -127,7 +127,7 @@ class MusicSkip(Base):
         self.lib.open_folder(str(self.lib_dir))
         self.lib.refresh_library()
         lst = self.lib.lib_list
-        row = next(i for i in range(lst.count()) if lst.item(i).text() == "Ringtones")
+        row = next(i for i in range(lst.count()) if lst.item(i).text().split("   ")[0] == "Ringtones")
         pos = lst.visualItemRect(lst.item(row)).center()
         with patch.object(library_mod, "QMenu", Menu):
             self.lib._lib_menu(pos)
