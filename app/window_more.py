@@ -142,10 +142,22 @@ class MoreMixin:
         self.engine.state_changed.connect(lambda _s: self.apply_on_top())
 
     def start_jump_list(self):
-        """Only the real Pylon (main.py) keeps the Windows jump list, never a check's test window."""
+        """Only the real Pylon (main.py) keeps the Windows jump list and its taskbar identity, never a
+        check's test window."""
         self.jumplist.enabled = sys.platform == "win32"
         if self.jumplist.enabled:
             self._jump_timer.start(4000)
+            QTimer.singleShot(1500, self.taskbar_identity)
+
+    def taskbar_identity(self):
+        """Pinning Pylon pins Pylon (not Python), and a pinned Pylon opens on its own button (winshell.py)."""
+        from . import winshell
+        ico = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "pylon.ico")
+        winshell.set_window_identity(int(self.winId()), ico if os.path.isfile(ico) else "")
+        try:
+            winshell.stamp_shortcuts()
+        except Exception:
+            pass
 
     def _more_actions(self, quiet) -> dict:
         return {

@@ -144,6 +144,31 @@ class JumpLists(unittest.TestCase):
         self.assertEqual(jumplist.JumpList(enabled=True).enabled, sys.platform == "win32")
 
 
+class TaskbarIdentity(unittest.TestCase):
+    def test_pinned_pylon_is_pylon(self):
+        """Pinning Pylon pins Pylon.exe with its own icon, and only Pylon's own shortcuts get its taskbar id."""
+        from app import winshell
+        with patch.dict(os.environ, {"APPDATA": r"C:\Users\me\AppData\Roaming"}):
+            folders = winshell.shortcut_folders()
+        self.assertTrue(any(f.endswith("Start Menu\\Programs") for f in folders))
+        self.assertTrue(any(f.endswith("User Pinned\\TaskBar") for f in folders))
+        self.assertTrue(winshell.same_file(r"C:\Pylon\Pylon.exe", r"c:\pylon\PYLON.EXE") or sys.platform != "win32")
+        self.assertFalse(winshell.same_file("", "Pylon.exe"))
+        if sys.platform != "win32":
+            self.assertFalse(winshell.set_window_identity(1234, ""))
+            self.assertEqual(winshell.stamp_shortcuts(), 0)
+        calls = []
+        temp = tempfile.mkdtemp()
+        w = make_window(temp)
+        try:
+            with patch.object(winshell, "set_window_identity", lambda h, i: calls.append(("window", h))), \
+                    patch.object(winshell, "stamp_shortcuts", lambda: calls.append("links") or 0):
+                w.taskbar_identity()
+            self.assertEqual(calls, [("window", int(w.winId())), "links"])
+        finally:
+            close_window(w)
+
+
 class ThumbnailSheets(unittest.TestCase):
     def test_times_names_and_picture(self):
         self.assertEqual(thumb_sheet.sheet_times(16_000, 4), [2000, 6000, 10000, 14000])
